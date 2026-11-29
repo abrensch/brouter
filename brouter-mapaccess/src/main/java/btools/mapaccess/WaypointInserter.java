@@ -34,10 +34,7 @@ public class WaypointInserter {
     GraphNode e2 = nodesCache.getGraphNode(endWP.node2);
 
     for (GraphNode n : new GraphNode[]{s1, s2, e1, e2}) {
-      if (!nodesCache.obtainNonHollowNode(n)) {
-        throw new RuntimeException("Failed to obtain non-hollow node");
-      }
-      nodesCache.expandHollowLinkTargets(n);
+      nodesCache.expandNode(n);
     }
 
     GraphNode cs = new GraphNode( startWP.crossPoint.getIdFromPos() );

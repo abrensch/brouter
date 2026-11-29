@@ -98,10 +98,6 @@ public class SimpleDijkstra
 
   private void expand( GraphNode n )
   {
-    if ( !nodesCache.obtainNonHollowNode( n ) )
-    {
-      throw new RuntimeException( "Failed to obtain non-hollow node " + n );
-    }
-    nodesCache.expandHollowLinkTargets( n );
+    nodesCache.expandNode( n );
   }
 }

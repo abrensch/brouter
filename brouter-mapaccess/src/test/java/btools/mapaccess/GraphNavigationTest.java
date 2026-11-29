@@ -114,16 +114,9 @@ public class GraphNavigationTest {
       GraphNode n = start;
       while ( result.size() < 100 )
       {
-        if ( n.isHollow() )
+        if ( nc != null )
         {
-          if ( nc != null )
-          {
-            nc.obtainNonHollowNode( n );
-          }
-          if ( n.isHollow() )
-          {
-            throw new IllegalStateException( "hollow node in ring: " + n );
-          }
+          nc.expandNode( n );
         }
         result.add( n );
         GraphLink l = searchLink( n, reverse );

@@ -81,7 +81,7 @@ public final class NodesCache {
    *
    * @return true if successfull, false if node is still hollow
    */
-  public boolean obtainNonHollowNode(GraphNode node) {
+  private boolean obtainNonHollowNode(GraphNode node) {
     if (node.isHollow()) {
       if ( !decodeSegmentFor(node, false, null) ) {
         return false;
@@ -95,11 +95,27 @@ public final class NodesCache {
 
 
   /**
-   * make sure all link targets of the given node are non-hollow
+   * Make the node and all its link targets non-hollow.
+   * Links to targets that cannot be loaded are detached from both ends,
+   * so they do not show up in further processing.
+   *
+   * @throws RuntimeException if the node itself cannot be loaded
    */
-  public void expandHollowLinkTargets(GraphNode n) {
-    for (GraphLink link = n.firstLink; link != null; link = link.getNext(n)) {
-      obtainNonHollowNode(link.getTarget(n));
+  public void expandNode(GraphNode n) {
+    if (!obtainNonHollowNode(n)) {
+      throw new RuntimeException("Failed to obtain non-hollow node " + n);
+    }
+    GraphLink link = n.firstLink;
+    while (link != null) {
+      GraphLink next = link.getNext(n); // fetch before unlinking
+      GraphNode target = link.getTarget(n);
+      if (!obtainNonHollowNode(target)) {
+        n.unlinkLink(link);
+        if (target.linkStillValid(link)) {
+          target.unlinkLink(link);
+        }
+      }
+      link = next;
     }
   }
 

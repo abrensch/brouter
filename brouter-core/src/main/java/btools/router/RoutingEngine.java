@@ -535,6 +535,9 @@ public class RoutingEngine {
         continue; // probably processed by another path
       }
 
+      // make currentNode and all its link targets non-hollow (unloadable targets get unlinked)
+      nodesCache.expandNode(currentNode);
+
       if (sourceNode != null && !path.didEnterDestinationArea()) {
         islandNodePairs.addTempPair(sourceNode.getIdFromPos(), currentNode.getIdFromPos());
       }
@@ -582,9 +585,6 @@ public class RoutingEngine {
       for (GraphLink link = currentNode.firstLink; link != null; link = link.getNext(currentNode)) {
         GraphNode nextNode = link.getTarget(currentNode);
 
-        if (!nodesCache.obtainNonHollowNode(nextNode)) {
-          continue; // border node?
-        }
         if (nextNode.firstLink == null) {
           continue; // don't care about dead ends
         }
@@ -602,9 +602,6 @@ public class RoutingEngine {
       for (GraphLink link = currentNode.firstLink; link != null; link = link.getNext(currentNode)) {
         GraphNode nextNode = link.getTarget(currentNode);
 
-        if (!nodesCache.obtainNonHollowNode(nextNode)) {
-          continue; // border node?
-        }
         if (nextNode.firstLink == null) {
           continue; // don't care about dead ends
         }
