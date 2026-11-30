@@ -130,7 +130,7 @@ assign is_ldcr =
 assign isbike = or bicycle_road=yes or bicycle=yes or or bicycle=permissive bicycle=designated lcn=yes
 
 # ---Surface classification ---------------------------------------
-assign ispaved = surface=paved|asphalt|concrete|paving_stones|sett
+assign ispaved = surface=paved|asphalt|concrete|paving_stones|sett|wood
 assign isasphalt = surface=asphalt
 assign isconcrete = surface=concrete
 assign ispaving_stones = surface=paving_stones
@@ -161,7 +161,7 @@ assign surface_penalty =
      else if isconcrete then 0.2
      else if ispaving_stones then ( if penalize_cobblestone then 1.5 else 0.6 )
      else if iscobblestone then ( if penalize_cobblestone then 5.0 else 2.0 )
-     else if isfine_gravel then 10000
+     else if isfine_gravel then 100
      else if isunpaved then 10000
      else 0   # unknown surface - assume rideable
 
