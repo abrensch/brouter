@@ -52,7 +52,7 @@ public class WaypointInserterTest
     File segmentDir = tmpDir.newFolder("segments" );
     new GraphFile(new File(segmentDir, "E0_N0.gd5"), 180000000, 90000000).createWithNodes(
       List.of(n1, n2, n3, n4) );
-    nc = new NodesCache( segmentDir, "gd5", null, null );
+    nc = new NodesCache( segmentDir, "gd5", null );
   }
 
   @Test
@@ -105,7 +105,8 @@ public class WaypointInserterTest
     wpE.waypoint = node( lon2, lat2 );
     wpE.name = "end";
 
-    new NodesCache(nc).matchWaypointsToNodes( List.of( wpS, wpE ), 1000., new NodePairSet(1000 ) );
+    nc.clean();
+    nc.matchWaypointsToNodes( List.of( wpS, wpE ), 1000., new NodePairSet(1000 ) );
 
     // expected route: start crosspoint, n2, n3, end crosspoint
     return new SimpleDijkstra( nc, wpS, wpE ).getRoute();

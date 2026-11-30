@@ -58,12 +58,8 @@ public class RoutingEngine {
     if (waypoints.size() < 2) {
       throw new IllegalArgumentException("we need two lat/lon points at least!");
     }
-    doRouting(maxRunningTime);
-  }
-
-
-  public void doRouting(long maxRunningTime) {
-    try {
+    try (NodesCache cache = new NodesCache(segmentDir, "gd5", routingContext.expCtxWay)) {
+      nodesCache = cache;
       startTime = System.currentTimeMillis();
       this.maxRunningTime = maxRunningTime;
       int nsections = waypoints.size() - 1;
@@ -100,10 +96,7 @@ public class RoutingEngine {
 
       ProfileCache.releaseProfile(routingContext);
 
-      if (nodesCache != null) {
-        nodesCache.close();
-        nodesCache = null;
-      }
+      nodesCache = null;
     }
   }
 
@@ -461,7 +454,7 @@ public class RoutingEngine {
 
   private void resetCache(boolean detailed) {
     routingContext.expCtxWay.setDecodeForbidden(detailed);
-    nodesCache = new NodesCache(segmentDir, "gd5", routingContext.expCtxWay, nodesCache);
+    nodesCache.clean();
     islandNodePairs.clearTempPairs();
   }
 

@@ -31,8 +31,9 @@ public class SimpleDijkstra
       this.origin = origin;
     }
   }
-  private final NodesCache nodesCache;
+
   private final List<GraphNode> route = new ArrayList<>();
+
   /**
    * @param nodesCacheTemplate the node data provider
    * @param startWP    the matched start waypoint
@@ -40,7 +41,8 @@ public class SimpleDijkstra
    */
   public SimpleDijkstra( NodesCache nodesCacheTemplate, MatchedWaypoint startWP, MatchedWaypoint endWP )
   {
-    this.nodesCache = new NodesCache(nodesCacheTemplate);
+    NodesCache nodesCache = nodesCacheTemplate;
+    nodesCache.clean();
 
     SortedHeap<SimplePath> heap = new SortedHeap<>();
 
@@ -77,7 +79,7 @@ public class SimpleDijkstra
         Collections.reverse( route );
         break;
       }
-      expand( n );
+      nodesCache.expandNode( n );
       for ( GraphLink l = n.firstLink; l != null; l = l.getNext( n ) )
       {
         GraphNode t = l.getTarget( n );
@@ -94,10 +96,5 @@ public class SimpleDijkstra
   public List<GraphNode> getRoute()
   {
     return route;
-  }
-
-  private void expand( GraphNode n )
-  {
-    nodesCache.expandNode( n );
   }
 }

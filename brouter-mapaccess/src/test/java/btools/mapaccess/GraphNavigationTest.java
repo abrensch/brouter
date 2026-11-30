@@ -54,7 +54,7 @@ public class GraphNavigationTest {
       navigateRing( start, false, false, null ) );
 
     // now recover the ring from the file and navigate again
-    NodesCache nc = new NodesCache(segmentDir, "gd5", null, null);
+    NodesCache nc = new NodesCache(segmentDir, "gd5", null);
 
     // .. match a point near the start node
     MatchedWaypoint mwp = new MatchedWaypoint();

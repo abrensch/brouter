@@ -13,7 +13,7 @@ import java.util.Map;
 
 import btools.util.TagValueValidator;
 
-public final class NodesCache {
+public final class NodesCache implements AutoCloseable {
   private final File segmentDir;
   private final String fileSuffix;
 
@@ -23,13 +23,9 @@ public final class NodesCache {
 
   private String currentFileName;
 
-  private final Map<String, GraphFile> fileCache;
+  private final Map<String, GraphFile> fileCache = new HashMap<>(4);
 
-  /**
-   * @param oldCache optional previous cache (may be null): its open files (with parsed headers and
-   *                 tile indexes) are taken over, but cleaned of all decoded tile data
-   */
-  public NodesCache(File segmentDir, String fileSuffix, TagValueValidator wayValidator, NodesCache oldCache) {
+  public NodesCache(File segmentDir, String fileSuffix, TagValueValidator wayValidator) {
     this.segmentDir = segmentDir;
     this.fileSuffix = fileSuffix;
     this.wayValidator = wayValidator;
@@ -37,19 +33,14 @@ public final class NodesCache {
     if (!this.segmentDir.isDirectory()) {
       throw new RuntimeException("segment directory " + segmentDir.getAbsolutePath() + " does not exist");
     }
-    if (oldCache != null) {
-      fileCache = oldCache.fileCache;
-      clean();
-    } else {
-      fileCache = new HashMap<>(4);
-    }
   }
 
-  public NodesCache(NodesCache oldCache) {
-    this( oldCache.segmentDir, oldCache.fileSuffix, oldCache.wayValidator, oldCache);
-  }
-
+  /**
+   * Reset all decoded data (hollow nodes and decoded tiles),
+   * keeping the opened files with their headers and tile indexes.
+   */
   public void clean() {
+    hollowNodes.clear();
     for (GraphFile osmf : fileCache.values()) {
       if ( osmf != null ) {
         osmf.clean();
@@ -179,6 +170,7 @@ public final class NodesCache {
     return osmf;
   }
 
+  @Override
   public void close() {
     for (GraphFile f : fileCache.values()) {
       try {
