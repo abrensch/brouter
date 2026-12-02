@@ -61,6 +61,15 @@ representation in memory. Direct weaving was one of the later additions
 to BRouter, and is now the only way to create a graph instance
 from persistent data. That removes a significant amount of code and complexity.
 
+### Graph injection of start/end nodes
+
+A significant part of BRouters complexity was the fiddling with
+the exact start- and end-node positions between network nodes.
+The new logic injects the start- and end-nodes into the graph.
+making them effectively network nodes, encapsulating that part
+of the complexity into a unit-tested component, contributing
+to a much clearer structure of the routing logic.
+
 ### Dropped special treatment of transfer nodes
 
 From the beginning of BRouter development, transfer nodes
@@ -90,6 +99,15 @@ worked for all edge-cases, and was a source of bugs.
 
 The new code now supports two-node-loops, and the TwoNodeLoopResolver
 is dropped. That is a significant simplification of the code.
+
+## Runtime profile
+
+To see where the CPU time is spent while long distance routing, look at the
+runtime graph generated from stack sampling with -X:MaxInlineLevel=0
+
+[![Runtime profile](docs/profiling/runtime_graph.png)](docs/profiling/runtime_graph.pdf)
+
+*Runtime profile – shows where the router spends its time. [Open the full PDF](docs/profiling/runtime_graph.pdf).*
 
 ## Related Projects
 
