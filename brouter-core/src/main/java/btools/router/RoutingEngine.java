@@ -510,6 +510,7 @@ public class RoutingEngine {
       }
     }
 
+    OsmPath chained = null; // next path of a transfer-chain, bypasses the open set
     for (; ; ) {
       if (terminated) {
         throw new IllegalArgumentException("operation killed by thread-priority-watchdog after " + (System.currentTimeMillis() - startTime) / 1000 + " seconds");
@@ -522,7 +523,11 @@ public class RoutingEngine {
         }
       }
 
-      OsmPath path = openSet.popLowestKeyValue();
+      OsmPath path = chained;
+      chained = null;
+      if (path == null) {
+        path = openSet.popLowestKeyValue();
+      }
       if (path == null) {
         break;
       }
@@ -631,7 +636,11 @@ public class RoutingEngine {
 
           if (nextNode.hasBits(GraphNode.ENDNODE_BIT) || testPath.cost + testPath.airDistance <= maxTotalCost + addDiff) {
             testPath.treeDepth = path.treeDepth + 1;
-            addToOpenset(openSet, testPath);
+            if (chained == null && currentNode.hasBits(GraphNode.TRANSFERNODE_BIT)) {
+              chained = testPath; // follow the transfer-chain directly
+            } else {
+              addToOpenset(openSet, testPath);
+            }
           }
         }
       }

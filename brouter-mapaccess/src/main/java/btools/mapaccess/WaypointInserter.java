@@ -96,6 +96,7 @@ public class WaypointInserter {
       }
       n.setBits( splitNode.getBits() );
       if (!insertedNodes.contains(n)) {
+        n.clearBits( GraphNode.TRANSFERNODE_BIT );
         insertedNodes.add(n);
       }
     }
