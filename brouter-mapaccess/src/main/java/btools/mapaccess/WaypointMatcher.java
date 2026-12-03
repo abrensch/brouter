@@ -2,6 +2,7 @@ package btools.mapaccess;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import btools.util.CheapRuler;
 
@@ -15,7 +16,7 @@ import btools.util.CheapRuler;
 public final class WaypointMatcher {
 
   private final List<MatchedWaypoint> waypoints;
-  private final NodePairSet islandPairs;
+  private final Set<Long> islandNodes;
 
   private final boolean update;
 
@@ -23,9 +24,9 @@ public final class WaypointMatcher {
    * Matching mode: the best match for each waypoint is searched and stored
    * in the {@link MatchedWaypoint}, using maxDistance as initial radius.
    */
-  public WaypointMatcher(List<MatchedWaypoint> waypoints, double maxDistance, NodePairSet islandPairs) {
+  public WaypointMatcher(List<MatchedWaypoint> waypoints, double maxDistance, Set<Long> islandNodes) {
     this.waypoints = waypoints;
-    this.islandPairs = islandPairs;
+    this.islandNodes = islandNodes;
     this.update = true;
     for (MatchedWaypoint mwp : waypoints) {
       mwp.radius = maxDistance;
@@ -43,7 +44,7 @@ public final class WaypointMatcher {
       mwp.radius = nogo.radius;
       this.waypoints.add(mwp);
     }
-    this.islandPairs = null;
+    this.islandNodes = null;
     this.update = false;
   }
 
@@ -61,8 +62,9 @@ public final class WaypointMatcher {
    * matched at least one waypoint
    */
   public double match(GraphNode start, GraphNode target) {
-    if (islandPairs != null && islandPairs.size() > 0
-      && islandPairs.hasPair(start.getIdFromPos(), target.getIdFromPos())) {
+    if (islandNodes != null && !islandNodes.isEmpty()
+      && islandNodes.contains(start.getIdFromPos())
+      && islandNodes.contains(target.getIdFromPos())) {
       return 0.;
     }
 

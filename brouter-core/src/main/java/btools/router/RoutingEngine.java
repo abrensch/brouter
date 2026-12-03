@@ -3,8 +3,10 @@ package btools.router;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 
@@ -13,7 +15,6 @@ import btools.mapaccess.NodesCache;
 import btools.mapaccess.GraphLink;
 import btools.mapaccess.GraphNode;
 import btools.mapaccess.GraphNodeNamed;
-import btools.mapaccess.NodePairSet;
 import btools.mapaccess.WaypointInserter;
 import btools.util.SortedHeap;
 
@@ -22,9 +23,9 @@ public class RoutingEngine {
   protected List<GraphNodeNamed> waypoints;
   protected List<MatchedWaypoint> matchedWaypoints;
 
-  private int nodeLimit; // used for target island search
-  private int MAXNODES_ISLAND_CHECK = 500;
-  private NodePairSet islandNodePairs = new NodePairSet(MAXNODES_ISLAND_CHECK);
+  private static final int MAXNODES_ISLAND_CHECK = 500;
+  private static final int MAX_ISLAND_RETRIES = 5;
+  private Set<Long> islandNodes = null; // blacklist for waypoint matching
 
 
   protected OsmTrack foundTrack = new OsmTrack();
@@ -217,51 +218,62 @@ public class RoutingEngine {
     terminate();
   }
 
-  private OsmTrack findTrack(NodesCache nodesCache, OsmTrack[] refTracks, OsmTrack[] lastTracks) {
-    for (; ; ) {
-      try {
-        return tryFindTrack(nodesCache, refTracks, lastTracks);
-      } catch (RoutingIslandException rie) {
-        islandNodePairs.freezeTempPairs();
-        nodesCache.clean();
-        matchedWaypoints = null;
-      }
-    }
-  }
-
-  private OsmTrack tryFindTrack(NodesCache nodesCache, OsmTrack[] refTracks, OsmTrack[] lastTracks) {
-    OsmTrack totaltrack = new OsmTrack();
-
-    if (matchedWaypoints == null) { // could exist from the previous alternative level
+  /**
+   * Matches the waypoints to the routing graph. Includes the island check:
+   * every waypoint must be able to leave and to be reached (restricted search
+   * in both directions). If a waypoint was matched into a routing island,
+   * the island nodes are blacklisted and the matching is repeated.
+   */
+  private void matchWaypoints(NodesCache nodesCache) {
+    for (int retries = 0; ; retries++) {
       matchedWaypoints = new ArrayList<>();
-      for (int i = 0; i < waypoints.size(); i++) {
+      for (GraphNodeNamed wp : waypoints) {
         MatchedWaypoint mwp = new MatchedWaypoint();
-        mwp.waypoint = waypoints.get(i);
-        mwp.name = waypoints.get(i).name;
+        mwp.waypoint = wp;
+        mwp.name = wp.name;
         matchedWaypoints.add(mwp);
       }
       matchWaypointsToNodes(nodesCache, matchedWaypoints);
 
-      // detect target islands: restricted search in inverse direction
-      routingContext.inverseDirection = !routingContext.inverseRouting;
-      airDistanceCostFactor = 0.;
-      for (int i = 0; i < matchedWaypoints.size() - 1; i++) {
-        nodeLimit = MAXNODES_ISLAND_CHECK;
-
-        if (routingContext.inverseRouting) {
-          OsmTrack seg = findTrack(nodesCache, "start-island-check", matchedWaypoints.get(i), matchedWaypoints.get(i + 1), null, null);
-          if (seg == null && nodeLimit > 0) {
-            throw new IllegalArgumentException("start island detected for section " + i);
-          }
-        } else {
-          OsmTrack seg = findTrack(nodesCache, "target-island-check", matchedWaypoints.get(i + 1), matchedWaypoints.get(i), null, null);
-          if (seg == null && nodeLimit > 0) {
-            throw new IllegalArgumentException("target island detected for section " + i);
-          }
+      try {
+        checkIslands(nodesCache);
+        return;
+      } catch (RoutingIslandException rie) {
+        if (retries >= MAX_ISLAND_RETRIES) {
+          throw new IllegalArgumentException("routing island detected, retry limit reached");
         }
+        if (islandNodes == null) {
+          islandNodes = new HashSet<>(); // blacklist for waypoint matching
+        }
+        islandNodes.addAll(rie.getIslandNodes());
       }
+    }
+  }
+
+  private void checkIslands(NodesCache nodesCache) {
+    airDistanceCostFactor = 0.;
+    try {
+      for (int i = 0; i < matchedWaypoints.size() - 1; i++) {
+        MatchedWaypoint from = matchedWaypoints.get(i);
+        MatchedWaypoint to = matchedWaypoints.get(i + 1);
+
+        // an island is reported by a RoutingIslandException, a result
+        // (track or null for the node limit) means there is none
+        routingContext.inverseDirection = false;
+        findTrack(nodesCache, "start-island-check", from, to, null, null, MAXNODES_ISLAND_CHECK);
+        routingContext.inverseDirection = true;
+        findTrack(nodesCache, "target-island-check", to, from, null, null, MAXNODES_ISLAND_CHECK);
+      }
+    } finally {
       routingContext.inverseDirection = false;
-      nodeLimit = 0;
+    }
+  }
+
+  private OsmTrack findTrack(NodesCache nodesCache, OsmTrack[] refTracks, OsmTrack[] lastTracks) {
+    OsmTrack totaltrack = new OsmTrack();
+
+    if (matchedWaypoints == null) { // could exist from the previous alternative level
+      matchWaypoints(nodesCache);
     }
 
     OsmPath.seg = 1; // set segment counter
@@ -405,7 +417,7 @@ public class RoutingEngine {
   // geometric position matching finding the nearest routable way-section
   private void matchWaypointsToNodes(NodesCache nodesCache, List<MatchedWaypoint> unmatchedWaypoints) {
     resetCache(nodesCache, false);
-    nodesCache.matchWaypointsToNodes(unmatchedWaypoints, routingContext.waypointCatchingRange, islandNodePairs);
+    nodesCache.matchWaypointsToNodes(unmatchedWaypoints, routingContext.waypointCatchingRange, islandNodes);
   }
 
   private OsmTrack searchTrack(NodesCache nodesCache, MatchedWaypoint startWp, MatchedWaypoint endWp, OsmTrack refTrack) {
@@ -449,10 +461,13 @@ public class RoutingEngine {
   private void resetCache(NodesCache nodesCache, boolean detailed) {
     routingContext.expCtxWay.setDecodeForbidden(detailed);
     nodesCache.clean();
-    islandNodePairs.clearTempPairs();
   }
 
   private OsmTrack findTrack(NodesCache nodesCache, String operationName, MatchedWaypoint startWp, MatchedWaypoint endWp, OsmTrack costCuttingTrack, OsmTrack refTrack) {
+    return findTrack(nodesCache, operationName, startWp, endWp, costCuttingTrack, refTrack, 0);
+  }
+
+  private OsmTrack findTrack(NodesCache nodesCache, String operationName, MatchedWaypoint startWp, MatchedWaypoint endWp, OsmTrack costCuttingTrack, OsmTrack refTrack, int nodeLimit) {
     try {
       List<GraphNode> wpts2 = new ArrayList<>();
       wpts2.add(startWp.waypoint);
@@ -462,20 +477,26 @@ public class RoutingEngine {
       boolean detailed = guideTrack != null;
       resetCache(nodesCache, detailed);
 
-      return _findTrack(nodesCache, operationName, startWp, endWp, costCuttingTrack, refTrack);
+      return _findTrack(nodesCache, operationName, startWp, endWp, costCuttingTrack, refTrack, nodeLimit);
     } finally {
       nodesCache.clean();
     }
   }
 
 
-  private OsmTrack _findTrack(NodesCache nodesCache, String operationName, MatchedWaypoint startWp, MatchedWaypoint endWp, OsmTrack costCuttingTrack, OsmTrack refTrack) {
+  /**
+   * @param nodeLimit if &gt; 0, the search is an island check: it returns null when
+   *                  that many nodes were processed (no island)
+   */
+  private OsmTrack _findTrack(NodesCache nodesCache, String operationName, MatchedWaypoint startWp, MatchedWaypoint endWp, OsmTrack costCuttingTrack, OsmTrack refTrack, int nodeLimit) {
     boolean verbose = guideTrack != null;
+    // only collected while below the island-size threshold, as they are
+    // only used if the search is exhausted below that threshold
+    Set<Long> visitedNodes = nodeLimit == 0 ? null : new HashSet<>();
 
     int maxTotalCost = guideTrack != null ? guideTrack.cost + 5000 : 1000000000;
 
 
-    int nodesVisited = 0;
 
     GraphNodeNamed endPos = new GraphNodeNamed(endWp.crossPoint);
 
@@ -506,13 +527,10 @@ public class RoutingEngine {
         break;
       }
 
-      if (nodeLimit > 0) { // check node-limit for target island search
-        if (--nodeLimit == 0) {
-          return null;
-        }
+      if (nodeLimit > 0 && --nodeLimit == 0) { // node-limit for island search
+        return null;
       }
 
-      nodesVisited++;
 
       GraphLink currentLink = path.getLink();
       GraphNode sourceNode = path.getSourceNode();
@@ -525,8 +543,8 @@ public class RoutingEngine {
       // make currentNode and all its link targets non-hollow (unloadable targets get unlinked)
       nodesCache.expandNode(currentNode);
 
-      if (sourceNode != null && !path.didEnterDestinationArea()) {
-        islandNodePairs.addTempPair(sourceNode.getIdFromPos(), currentNode.getIdFromPos());
+      if ( visitedNodes != null && !path.didEnterDestinationArea()) {
+        visitedNodes.add(currentNode.getIdFromPos());
       }
 
       if (currentNode.hasBits(GraphNode.ENDNODE_BIT)) {
@@ -618,7 +636,7 @@ public class RoutingEngine {
         OsmPath testPath = routingContext.createPath(path, link, refTrack, guideTrack != null);
         if (testPath.cost >= 0 &&
           (testPath.sourceNode.getIdFromPos() != testPath.targetNode.getIdFromPos())) {
-          testPath.airDistance = nextNode.hasBits(GraphNode.ENDNODE_BIT) ? 0 : nextNode.calcDistance(endPos);
+          testPath.airDistance = nextNode.calcDistance(endPos);
 
           if (nextNode.hasBits(GraphNode.ENDNODE_BIT) || testPath.cost + testPath.airDistance <= maxTotalCost + addDiff) {
             testPath.treeDepth = path.treeDepth + 1;
@@ -628,8 +646,8 @@ public class RoutingEngine {
       }
     }
 
-    if (nodesVisited < MAXNODES_ISLAND_CHECK && islandNodePairs.getFreezeCount() < 5) {
-      throw new RoutingIslandException();
+    if (visitedNodes != null) { // island check exhausted below the node limit
+      throw new RoutingIslandException(visitedNodes);
     }
 
     return null;

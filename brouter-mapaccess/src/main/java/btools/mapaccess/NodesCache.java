@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import btools.util.TagValueValidator;
 
@@ -122,8 +123,8 @@ public final class NodesCache implements AutoCloseable {
     return graphNode;
   }
 
-  public void matchWaypointsToNodes(List<MatchedWaypoint> unmatchedWaypoints, double maxDistance, NodePairSet islandNodePairs) {
-    WaypointMatcher waypointMatcher = new WaypointMatcher(unmatchedWaypoints, maxDistance, islandNodePairs);
+  public void matchWaypointsToNodes(List<MatchedWaypoint> unmatchedWaypoints, double maxDistance, Set<Long> islandNodes) {
+    WaypointMatcher waypointMatcher = new WaypointMatcher(unmatchedWaypoints, maxDistance, islandNodes);
     for (MatchedWaypoint mwp : unmatchedWaypoints) {
       int cellsize = 1000000 / 32;
       preloadPosition(mwp.waypoint, waypointMatcher, cellsize);

@@ -106,7 +106,7 @@ public class WaypointInserterTest
     wpE.name = "end";
 
     nc.clean();
-    nc.matchWaypointsToNodes( List.of( wpS, wpE ), 1000., new NodePairSet(1000 ) );
+    nc.matchWaypointsToNodes( List.of( wpS, wpE ), 1000., null );
 
     // expected route: start crosspoint, n2, n3, end crosspoint
     return new SimpleDijkstra( nc, wpS, wpE ).getRoute();
