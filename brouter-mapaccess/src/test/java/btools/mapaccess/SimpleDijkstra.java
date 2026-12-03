@@ -61,12 +61,8 @@ public class SimpleDijkstra
       {
         break;
       }
-      if ( path.link != null ) {
-        if ( !path.node.linkStillValid( path.link ) ) {
-          continue;
-        }
-        // removed links are what "closed set" is in a normal Dijkstra implementation
-        path.origin.node.unlinkLink( path.link );
+      if ( path.link != null && !path.origin.node.unlinkLink( path.link )) {
+        continue; // already removed by another path
       }
       GraphNode n = path.node;
       if ( n.hasBits( GraphNode.ENDNODE_BIT ) )

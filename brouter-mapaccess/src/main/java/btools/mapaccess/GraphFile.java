@@ -278,4 +278,39 @@ public final class GraphFile {
   public void close() throws IOException {
     is.close();
   }
+
+  /**   * Speed test: decodes all tiles of a file, without validator and matcher.   * Usage: GraphFile E5_N45.rd5 [repetitions]   * With repetitions > 1 the first runs serve as HotSpot warm-up; timing is printed per run.   */
+  public static void main(String[] args) throws Exception {
+    File f = new File(args[0]);
+    int repetitions = args.length > 1 ? Integer.parseInt(args[1]) : 1;
+    if (repetitions < 1) {
+      throw new IllegalArgumentException("repetitions must be >= 1");
+    }
+    String name = f.getName();
+    name = name.substring(0, name.lastIndexOf('.'));
+    String[] parts = name.split("_");
+    int lonDeg = (parts[0].charAt(0) == 'W' ? -1 : 1) * Integer.parseInt(parts[0].substring(1));
+    int latDeg = (parts[1].charAt(0) == 'S' ? -1 : 1) * Integer.parseInt(parts[1].substring(1));
+    int iLonBase = (lonDeg + 180) * 1000000;
+    int iLatBase = (latDeg + 90) * 1000000;
+
+    GraphFile gf = new GraphFile(f, iLonBase, iLatBase);
+    gf.openForReading();
+    try {
+      int nTiles = gf.divisor * gf.divisor;
+      for (int rep = 1; rep <= repetitions; rep++) {
+        long t0 = System.nanoTime();
+        for (int idx = 0; idx < nTiles; idx++) {
+          int lonBase = (idx % gf.divisor) * gf.cellSize + iLonBase;
+          int latBase = (idx / gf.divisor) * gf.cellSize + iLatBase;
+          gf.decodeTileForIndex(idx, lonBase, latBase, null, null, new HashMap<>());
+        }
+        long dt = System.nanoTime() - t0;
+        System.out.println("run " + rep + "/" + repetitions + ": decoded " + nTiles + " tiles in "
+          + dt / 1000000 + " ms (" + dt / nTiles / 1000 + " us/tile)");
+      }
+    } finally {
+      gf.close();
+    }
+  }
 }

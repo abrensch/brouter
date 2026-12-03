@@ -103,9 +103,7 @@ public final class NodesCache implements AutoCloseable {
       GraphNode target = link.getTarget(n);
       if (!obtainNonHollowNode(target)) {
         n.unlinkLink(link);
-        if (target.linkStillValid(link)) {
-          target.unlinkLink(link);
-        }
+        target.unlinkLink(link);
       }
       link = next;
     }

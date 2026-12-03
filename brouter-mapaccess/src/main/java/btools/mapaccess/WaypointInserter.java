@@ -124,9 +124,7 @@ public class WaypointInserter {
 
     // remove the link
     n.unlinkLink(link);
-    if (!link.isLinkUnused()) {
-      t.unlinkLink(link);
-    }
+    t.unlinkLink(link);
 
     // create a copy (just as a clear concept on graph-members)
     splitNode = new GraphNode(splitNode.getIdFromPos());

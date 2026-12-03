@@ -43,6 +43,17 @@ public class GraphLink {
   }
 
   /**
+   * Set the relevant next-pointer for the given source
+   */
+  protected final void setNext(GraphNode source, GraphLink n) {
+    if (targetNode != source && targetNode != null) {
+      next = n;
+    } else {
+      previous = n;
+    }
+  }
+
+  /**
    * Reset this link for the given direction
    *
    * @return the next-in-chain link for the given source, or null if this was the last link
@@ -70,9 +81,6 @@ public class GraphLink {
     return sourceNode != source && sourceNode != null;
   }
 
-  public final boolean isBidirectional() {
-    return sourceNode != null && targetNode != null;
-  }
 
   public final boolean isLinkUnused() {
     return sourceNode == null && targetNode == null;

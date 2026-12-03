@@ -536,8 +536,15 @@ public class RoutingEngine {
       GraphNode sourceNode = path.getSourceNode();
       GraphNode currentNode = path.getTargetNode();
 
-      if (sourceNode != null && !sourceNode.linkStillValid(currentLink)) {
-        continue; // probably processed by another path
+      if (sourceNode != null) {
+        if (!sourceNode.unlinkLink(currentLink)) {
+          continue; // probably processed by another path
+        }
+        // if the counterlink is alive, remove it
+        // (a no-op if it is not in the current node's chain)
+        if (!routingContext.considerTurnRestrictions) {
+          currentNode.unlinkLink(currentLink);
+        }
       }
 
       // make currentNode and all its link targets non-hollow (unloadable targets get unlinked)
@@ -568,15 +575,6 @@ public class RoutingEngine {
         }
       }
 
-      if ( sourceNode != null ) {
-        boolean isBidir = currentLink.isBidirectional();
-        sourceNode.unlinkLink(currentLink);
-
-        // if the counterlink is alive and does not yet have a path, remove it
-        if (isBidir && !routingContext.considerTurnRestrictions) {
-          currentNode.unlinkLink(currentLink);
-        }
-      }
 
       // recheck cutoff before doing expensive stuff
       int addDiff = 100;
@@ -588,11 +586,7 @@ public class RoutingEngine {
       routingContext.firstPrePath = null;
 
       for (GraphLink link = currentNode.firstLink; link != null; link = link.getNext(currentNode)) {
-        GraphNode nextNode = link.getTarget(currentNode);
 
-        if (nextNode.firstLink == null) {
-          continue; // don't care about dead ends
-        }
         if (link == currentLink) {
           continue; // no u-turn on the same link (2-node-loops via another link are allowed)
         }
@@ -607,9 +601,6 @@ public class RoutingEngine {
       for (GraphLink link = currentNode.firstLink; link != null; link = link.getNext(currentNode)) {
         GraphNode nextNode = link.getTarget(currentNode);
 
-        if (nextNode.firstLink == null) {
-          continue; // don't care about dead ends
-        }
         if (link == currentLink) {
           continue; // no u-turn on the same link (2-node-loops via another link are allowed)
         }

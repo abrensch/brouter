@@ -182,59 +182,34 @@ public class GraphNode extends GraphLink {
         GraphLink nextLink = l.getNext(this);
         if (!target.isHollow()) {
           unlinkLink(l);
-          if (!l.isLinkUnused()) {
-            target.unlinkLink(l);
-          }
+          target.unlinkLink(l);
         }
         l = nextLink;
       }
     }
   }
 
-  public boolean linkStillValid( GraphLink link ) {
-    GraphLink l = firstLink;
-    while ( l != null ) {
-      if ( l == link ) {
-        return true;
-      }
-      l = l.getNext(this);
-    }
-    return false;
-  }
-
   /**
    * Remove the given link from the link chain of <b>this</b> node only (one-sided unlink).
+   * The chain is searched first, the link is only modified if it was found.
    *
-   * @param link the link to remove, must be in this node's chain
-   * @throws IllegalArgumentException if the link is not part of this node's chain
+   * @param link the link to remove
+   * @return true if the link was in this node's chain and has been removed, false otherwise
    */
-  public final void unlinkLink(GraphLink link) {
-    GraphLink n = link.clear(this);
-
-    if (link == firstLink) {
-      firstLink = n;
-      return;
-    }
-    GraphLink l = firstLink;
-    while (l != null) {
-      if ( l.isReverse( this ) ) {
-        GraphLink nl = l.previous;
-        if (nl == link) {
-          l.previous = n;
-          return;
+  public final boolean unlinkLink(GraphLink link) {
+    GraphLink prev = null;
+    for (GraphLink l = firstLink; l != null; prev = l, l = l.getNext(this)) {
+      if (l == link) {
+        GraphLink n = link.clear(this);
+        if (prev == null) {
+          firstLink = n;
+        } else {
+          prev.setNext(this, n);
         }
-        l = nl;
-      } else if (l.targetNode != this && l.targetNode != null) {
-        GraphLink nl = l.next;
-        if (nl == link) {
-          l.next = n;
-          return;
-        }
-        l = nl;
-      } else {
-        throw new IllegalArgumentException("unlinkLink: unknown source");
+        return true;
       }
     }
+    return false;
   }
 
 
