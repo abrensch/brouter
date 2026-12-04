@@ -163,7 +163,7 @@ assign surface_penalty =
      else if ispaving_stones then ( if penalize_cobblestone then 1.5 else 0.6 )
      else if iscobblestone then ( if penalize_cobblestone then 5.0 else 2.0 )
      else if iswoodbridge then 0.5
-     else if isfine_gravel then 100
+     else if isfine_gravel then 10000
      else if isunpaved then 10000
      else 0   # unknown surface - assume rideable
 
