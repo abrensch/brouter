@@ -523,9 +523,7 @@ public class RoutingEngine {
         }
       }
 
-      boolean sourceIsTransfer = chained != null;
-      OsmPath path = sourceIsTransfer ? chained : openSet.popLowestKeyValue();
-      chained = null;
+      OsmPath path = openSet.popLowestKeyValue();
       if (path == null) {
         break;
       }
@@ -539,9 +537,7 @@ public class RoutingEngine {
       GraphNode sourceNode = path.getSourceNode();
       GraphNode currentNode = path.getTargetNode();
 
-      boolean currentIsTransfer = currentNode.hasBits(GraphNode.TRANSFERNODE_BIT);
-
-      if (sourceNode != null && !(sourceIsTransfer && currentIsTransfer) ) {
+      if (sourceNode != null ) {
 
         if (!sourceNode.unlinkLink(currentLink)) {
           continue; // probably processed by another path
@@ -554,9 +550,8 @@ public class RoutingEngine {
       }
 
       // make currentNode and all its link targets non-hollow (unloadable targets get unlinked)
-      if ( !currentIsTransfer) {
-        nodesCache.expandNode( currentNode );
-      }
+      nodesCache.expandNode( currentNode );
+
       if ( visitedNodes != null && !path.didEnterDestinationArea()) {
         visitedNodes.add(currentNode.getIdFromPos());
       }
@@ -638,11 +633,7 @@ public class RoutingEngine {
 
           if (nextNode.hasBits(GraphNode.ENDNODE_BIT) || testPath.cost + testPath.airDistance <= maxTotalCost + addDiff) {
             testPath.treeDepth = path.treeDepth + 1;
-            if (chained == null && currentIsTransfer ) {
-              chained = testPath; // follow the transfer-chain directly
-            } else {
-              addToOpenset(openSet, testPath);
-            }
+            addToOpenset(openSet, testPath);
           }
         }
       }
