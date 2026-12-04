@@ -82,14 +82,6 @@ public class FormatJson extends Formatter {
 
     sb.append("      },\n");
 
-    if (t.iternity != null) {
-      sb.append("      \"iternity\": [\n");
-      for (String s : t.iternity) {
-        sb.append("        \"").append(s).append("\",\n");
-      }
-      sb.deleteCharAt(sb.lastIndexOf(","));
-      sb.append("        ],\n");
-    }
     sb.append("      \"geometry\": {\n");
     sb.append("        \"type\": \"LineString\",\n");
     sb.append("        \"coordinates\": [\n");

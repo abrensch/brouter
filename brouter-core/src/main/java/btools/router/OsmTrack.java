@@ -205,7 +205,6 @@ public final class OsmTrack {
   public int plainAscend;
   public int cost;
   public int energy;
-  public List<String> iternity;
 
   public VoiceHint getVoiceHint(int i) {
     if (voiceHints == null) return null;
