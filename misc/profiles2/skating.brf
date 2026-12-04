@@ -130,7 +130,8 @@ assign is_ldcr =
 assign isbike = or bicycle_road=yes or bicycle=yes or or bicycle=permissive bicycle=designated lcn=yes
 
 # ---Surface classification ---------------------------------------
-assign ispaved = surface=paved|asphalt|concrete|paving_stones|sett|wood
+assign iswoodbridge = and surface=wood or bridge=yes highway=residential|living_street|unclassified|tertiary|secondary|service
+assign ispaved = or surface=paved|asphalt|concrete|paving_stones|sett iswoodbridge
 assign isasphalt = surface=asphalt
 assign isconcrete = surface=concrete
 assign ispaving_stones = surface=paving_stones
