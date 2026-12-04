@@ -121,10 +121,7 @@ public final class RoutingContext {
     starttimeoffset = expctxGlobal.getVariableValue("starttimeoffset", 0.f);
     transitonly = expctxGlobal.getVariableValue("transitonly", 0.f) != 0.f;
 
-    showspeed = 0.f != expctxGlobal.getVariableValue("showspeed", 0.f);
-    showSpeedProfile = 0.f != expctxGlobal.getVariableValue("showSpeedProfile", 0.f);
     inverseRouting = 0.f != expctxGlobal.getVariableValue("inverseRouting", 0.f);
-    showTime = 0.f != expctxGlobal.getVariableValue("showtime", 0.f);
 
     int tiMode = (int) expctxGlobal.getVariableValue("turnInstructionMode", 0.f);
     if (tiMode != 1) { // automatic selection from coordinate source
@@ -157,10 +154,7 @@ public final class RoutingContext {
 
   public boolean inverseDirection;
 
-  public boolean showspeed;
-  public boolean showSpeedProfile;
   public boolean inverseRouting;
-  public boolean showTime;
 
   public String outputFormat = "gpx";
 

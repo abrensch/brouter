@@ -303,10 +303,7 @@ public class RoutingEngine {
     recalcTrack(totaltrack);
 
     totaltrack.processVoiceHints(routingContext);
-    totaltrack.prepareSpeedProfile(routingContext);
 
-    totaltrack.showTime = routingContext.showTime;
-    totaltrack.params = routingContext.keyValues;
 
     return totaltrack;
   }
@@ -558,10 +555,7 @@ public class RoutingEngine {
 
       if (currentNode.hasBits(GraphNode.ENDNODE_BIT)) {
         // track found, compile
-        OsmTrack t = compileTrack(path, verbose);
-        t.showspeed = routingContext.showspeed;
-        t.showSpeedProfile = routingContext.showSpeedProfile;
-        return t;
+        return compileTrack(path, verbose);
       }
 
       // check for a match with the cost-cutting-track (only for network nodes to save cpu time)

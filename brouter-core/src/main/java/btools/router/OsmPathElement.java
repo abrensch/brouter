@@ -1,16 +1,11 @@
 package btools.router;
 
-import java.io.DataInput;
-import java.io.DataOutput;
-import java.io.IOException;
-import java.util.Arrays;
-
-import btools.mapaccess.GraphLink;
 import btools.mapaccess.GraphNode;
 import btools.util.CheapRuler;
 
 /**
- * Container for link between two Osm nodes
+ * Lightweight path used for the non-leaf elements of the open-path-set tree.
+ * It does not reference objects from the routing graph.
  *
  * @author ab
  */
@@ -24,7 +19,6 @@ public class OsmPathElement {
 
   public int cost;
 
-  // interface OsmPos
   public final int getILat() {
     return ilat;
   }
@@ -81,19 +75,12 @@ public class OsmPathElement {
 
   public OsmPathElement origin;
 
-  // way description and logical direction of the link used to reach this element
-  // (to tell apart parallel links)
-  public byte[] wayDescription;
-  public boolean linkReverse;
-
   // construct a path element from a path
   public static final OsmPathElement create(OsmPath path) {
     GraphNode n = path.getTargetNode();
     OsmPathElement pe = create(n.iLon, n.iLat, n.sElev, path.originElement);
     pe.cost = path.cost;
     pe.message = path.message;
-    pe.wayDescription = path.link == null ? null : path.link.wayDescription;
-    pe.linkReverse = path.link != null && path.sourceNode != null && path.link.isReverse(path.sourceNode);
     return pe;
   }
 

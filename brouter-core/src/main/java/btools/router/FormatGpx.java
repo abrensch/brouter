@@ -9,9 +9,6 @@ import java.io.InputStreamReader;
 import java.io.StringWriter;
 import java.util.Map;
 
-import btools.mapaccess.GraphNodeNamed;
-import btools.util.StringUtils;
-
 public class FormatGpx extends Formatter {
   public FormatGpx(RoutingContext rc) {
     super(rc);
@@ -185,13 +182,6 @@ public class FormatGpx extends Formatter {
       }
     }
 
-    for (int i = 0; i <= t.pois.size() - 1; i++) {
-      GraphNodeNamed poi = t.pois.get(i);
-      sb.append(" <wpt lon=\"").append(formatILon(poi.iLon)).append("\" lat=\"")
-        .append(formatILat(poi.iLat)).append("\">\n")
-        .append("  <name>").append(StringUtils.escapeXml10(poi.name)).append("</name>\n")
-        .append(" </wpt>\n");
-    }
 
     sb.append(" <trk>\n");
     if (turnInstructionMode == 9
@@ -215,17 +205,12 @@ public class FormatGpx extends Formatter {
     // all points
     sb.append("  <trkseg>\n");
     String lastway = "";
-    OsmPathElement nn = null;
-    String aSpeed;
 
     for (int idx = 0; idx < t.nodes.size(); idx++) {
       OsmPathElement n = t.nodes.get(idx);
       String sele = n.getSElev() == Short.MIN_VALUE ? "" : "<ele>" + n.getElev() + "</ele>";
       VoiceHint hint = t.getVoiceHint(idx);
 
-      if (t.showTime) {
-        sele += "<time>" + getFormattedTime3(n.getTime()) + "</time>";
-      }
       boolean bNeedHeader = false;
       if (turnInstructionMode == 9) { // trkpt/sym style
 
@@ -234,18 +219,6 @@ public class FormatGpx extends Formatter {
           sele += "<desc>" + hint.getCruiserMessageString() + "</desc>";
           sele += "<sym>" + hint.getCommandString(hint.cmd) + "</sym>";
           sele += "<extensions>";
-          if (t.showspeed) {
-            double speed = 0;
-            if (nn != null) {
-              int dist = n.calcDistance(nn);
-              float dt = n.getTime() - nn.getTime();
-              if (dt != 0.f) {
-                speed = ((3.6f * dist) / dt + 0.5);
-              }
-            }
-            sele += "<brouter:speed>" + (((int) (speed * 10)) / 10.f) + "</brouter:speed>";
-          }
-
           sele += "<brouter:voicehint>" + hint.getCommandString() + ";" + (int) (hint.distanceToNext) + "," + hint.formatGeometry() + "</brouter:voicehint>";
           if (n.message != null && n.message.wayKeyValues != null && !n.message.wayKeyValues.equals(lastway)) {
             sele += "<brouter:way>" + n.message.wayKeyValues + "</brouter:way>";
@@ -270,21 +243,10 @@ public class FormatGpx extends Formatter {
 
 
         if (hint == null) {
-          bNeedHeader = (t.showspeed || (n.message != null && n.message.wayKeyValues != null && !n.message.wayKeyValues.equals(lastway))) ||
+          bNeedHeader = (n.message != null && n.message.wayKeyValues != null && !n.message.wayKeyValues.equals(lastway)) ||
             (n.message != null && n.message.nodeKeyValues != null);
           if (bNeedHeader) {
             sele += "<extensions>";
-            if (t.showspeed) {
-              double speed = 0;
-              if (nn != null) {
-                int dist = n.calcDistance(nn);
-                float dt = n.getTime() - nn.getTime();
-                if (dt != 0.f) {
-                  speed = ((3.6f * dist) / dt + 0.5);
-                }
-              }
-              sele += "<brouter:speed>" + (((int) (speed * 10)) / 10.f) + "</brouter:speed>";
-            }
             if (n.message != null && n.message.wayKeyValues != null && !n.message.wayKeyValues.equals(lastway)) {
               sele += "<brouter:way>" + n.message.wayKeyValues + "</brouter:way>";
               lastway = n.message.wayKeyValues;
@@ -313,8 +275,6 @@ public class FormatGpx extends Formatter {
       }
       sb.append("   <trkpt lon=\"").append(formatILon(n.getILon())).append("\" lat=\"")
         .append(formatILat(n.getILat())).append("\">").append(sele).append("</trkpt>\n");
-
-      nn = n;
     }
 
     sb.append("  </trkseg>\n");

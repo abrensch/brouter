@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 
 import btools.mapaccess.GraphNode;
-import btools.mapaccess.GraphNodeNamed;
 import btools.util.CompactLongMap;
 import btools.util.FrozenLongMap;
 
@@ -18,17 +17,7 @@ public final class OsmTrack {
   final public static String version = "1.7.3";
   final public static String versionDate = "19082023";
 
-  // csv-header-line
-  private static final String MESSAGES_HEADER = "Longitude\tLatitude\tElevation\tDistance\tCostPerKm\tElevCost\tTurnCost\tNodeCost\tInitialCost\tWayTags\tNodeTags\tTime\tEnergy";
-
-
-  public boolean showspeed;
-  public boolean showSpeedProfile;
-  public boolean showTime;
-
   public Map<String, String> params;
-
-  public List<GraphNodeNamed> pois = new ArrayList<>();
 
   public static class OsmPathElementHolder {
     public OsmPathElement node;
@@ -100,37 +89,6 @@ public final class OsmTrack {
     }
   }
 
-  OsmPathElement lastorigin = null;
-
-  public void appendDetours(OsmTrack source) {
-    if (detourMap == null) {
-      detourMap = source.detourMap == null ? null : new CompactLongMap<>();
-    }
-    if (source.detourMap != null) {
-      int pos = nodes.size() - source.nodes.size() + 1;
-      OsmPathElement origin = null;
-      if (pos > 0)
-        origin = nodes.get(pos);
-      for (OsmPathElement node : source.nodes) {
-        long id = node.getIdFromPos();
-        OsmPathElementHolder nh = new OsmPathElementHolder();
-        if (node.origin == null && lastorigin != null)
-          node.origin = lastorigin;
-        nh.node = node;
-        lastorigin = node;
-        OsmPathElementHolder h = detourMap.get(id);
-        if (h != null) {
-          while (h.nextHolder != null) {
-            h = h.nextHolder;
-          }
-          h.nextHolder = nh;
-        } else {
-          detourMap.fastPut(id, nh);
-        }
-      }
-    }
-  }
-
   public void buildMap() {
     nodesMap = new CompactLongMap<>();
     for (OsmPathElement node : nodes) {
@@ -171,28 +129,6 @@ public final class OsmTrack {
     }
     return res;
   }
-
-  public List<String> aggregateSpeedProfile() {
-    ArrayList<String> res = new ArrayList<>();
-    int vmax = -1;
-    int vmaxe = -1;
-    int vmin = -1;
-    int extraTime = 0;
-    for (int i = nodes.size() - 1; i > 0; i--) {
-      OsmPathElement n = nodes.get(i);
-      MessageData m = n.message;
-      int vnode = getVNode(i);
-      if (m != null && (vmax != m.vmax || vmin != m.vmin || vmaxe != m.vmaxExplicit || vnode < m.vmax || extraTime != m.extraTime)) {
-        vmax = m.vmax;
-        vmin = m.vmin;
-        vmaxe = m.vmaxExplicit;
-        extraTime = m.extraTime;
-        res.add(i + "," + vmaxe + "," + vmax + "," + vmin + "," + vnode + "," + extraTime);
-      }
-    }
-    return res;
-  }
-
 
   public void addNodes(OsmTrack t) {
     for (OsmPathElement n : t.nodes)
@@ -262,9 +198,6 @@ public final class OsmTrack {
     plainAscend += t.plainAscend;
     cost += t.cost;
     energy = (int) nodes.get(nodes.size() - 1).getEnergy();
-
-    showspeed |= t.showspeed;
-    showSpeedProfile |= t.showSpeedProfile;
   }
 
   public int distance;
@@ -285,21 +218,10 @@ public final class OsmTrack {
   }
 
 
-  private int getVNode(int i) {
-    MessageData m1 = i + 1 < nodes.size() ? nodes.get(i + 1).message : null;
-    MessageData m0 = i < nodes.size() ? nodes.get(i).message : null;
-    int vnode0 = m1 == null ? 999 : m1.vnode0;
-    int vnode1 = m0 == null ? 999 : m0.vnode1;
-    return vnode0 < vnode1 ? vnode0 : vnode1;
-  }
 
   public int getTotalSeconds() {
     float s = nodes.size() < 2 ? 0 : nodes.get(nodes.size() - 1).getTime() - nodes.get(0).getTime();
     return (int) (s + 0.5);
-  }
-
-  public void prepareSpeedProfile(RoutingContext rc) {
-    // sendSpeedProfile = rc.keyValues != null && rc.keyValues.containsKey( "vmax" );
   }
 
   public void processVoiceHints(RoutingContext rc) {

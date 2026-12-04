@@ -56,16 +56,6 @@ public class FormatJson extends Formatter {
       sb.deleteCharAt(sb.lastIndexOf(","));
       sb.append("        ],\n");
     }
-    if (t.showSpeedProfile) { // set in profile
-      List<String> sp = t.aggregateSpeedProfile();
-      if (sp.size() > 0) {
-        sb.append("        \"speedprofile\": [\n");
-        for (int i = sp.size() - 1; i >= 0; i--) {
-          sb.append("          [").append(sp.get(i)).append(i > 0 ? "],\n" : "]\n");
-        }
-        sb.append("        ],\n");
-      }
-    }
     //  ... traditional message list
     {
       sb.append("        \"messages\": [\n");
@@ -104,62 +94,21 @@ public class FormatJson extends Formatter {
     sb.append("        \"type\": \"LineString\",\n");
     sb.append("        \"coordinates\": [\n");
 
-    OsmPathElement nn = null;
     for (OsmPathElement n : t.nodes) {
       String sele = n.getSElev() == Short.MIN_VALUE ? "" : ", " + n.getElev();
-      if (t.showspeed) { // hack: show speed instead of elevation
-        double speed = 0;
-        if (nn != null) {
-          int dist = n.calcDistance(nn);
-          float dt = n.getTime() - nn.getTime();
-          if (dt != 0.f) {
-            speed = ((3.6f * dist) / dt + 0.5);
-          }
-        }
-        sele = ", " + (((int) (speed * 10)) / 10.f);
-      }
       sb.append("          [").append(formatILon(n.getILon())).append(", ").append(formatILat(n.getILat()))
         .append(sele).append("],\n");
-      nn = n;
     }
     sb.deleteCharAt(sb.lastIndexOf(","));
 
     sb.append("        ]\n");
     sb.append("      }\n");
-    if (!t.pois.isEmpty()) {
-      sb.append("    },\n");
-      for (int i = 0; i <= t.pois.size() - 1; i++) {
-        GraphNodeNamed poi = t.pois.get(i);
-        addFeature(sb, "poi", poi.name, poi.iLon, poi.iLat);
-        if (i < t.pois.size() - 1) {
-          sb.append(",");
-        }
-        sb.append("    \n");
-      }
-    } else {
-      sb.append("    }\n");
-    }
+    sb.append("    }\n");
     sb.append("  ]\n");
     sb.append("}\n");
 
     return sb.toString();
   }
 
-  private void addFeature(StringBuilder sb, String type, String name, int ilon, int ilat) {
-    sb.append("    {\n");
-    sb.append("      \"type\": \"Feature\",\n");
-    sb.append("      \"properties\": {\n");
-    sb.append("        \"name\": \"" + StringUtils.escapeJson(name) + "\",\n");
-    sb.append("        \"type\": \"" + type + "\"\n");
-    sb.append("      },\n");
-    sb.append("      \"geometry\": {\n");
-    sb.append("        \"type\": \"Point\",\n");
-    sb.append("        \"coordinates\": [\n");
-    sb.append("          " + formatILon(ilon) + ",\n");
-    sb.append("          " + formatILat(ilat) + "\n");
-    sb.append("        ]\n");
-    sb.append("      }\n");
-    sb.append("    }");
-  }
 
 }
