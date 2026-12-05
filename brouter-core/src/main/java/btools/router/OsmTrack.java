@@ -6,29 +6,30 @@
 package btools.router;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import btools.mapaccess.GraphNode;
-import btools.util.CompactLongMap;
-import btools.util.FrozenLongMap;
 
 public final class OsmTrack {
   final public static String version = "1.7.3";
   final public static String versionDate = "19082023";
 
-  public Map<String, String> params;
+  private final List<OsmPathElement> mutableNodes = new ArrayList<>();
 
-  public static class OsmPathElementHolder {
-    public OsmPathElement node;
-    public OsmPathElementHolder nextHolder;
-  }
+  /**
+   * Read-only view of the track nodes. Modify only via addNode/appendNode,
+   * so that nodes and nodesMap stay in sync.
+   */
+  public final List<OsmPathElement> nodes = Collections.unmodifiableList(mutableNodes);
 
-  public List<OsmPathElement> nodes = new ArrayList<>();
-
-  private CompactLongMap<OsmPathElementHolder> nodesMap;
-
-  private CompactLongMap<OsmPathElementHolder> detourMap;
+  public int distance;
+  public int ascend;
+  public int plainAscend;
+  public int cost;
+  public int energy;
 
   public VoiceHintList voiceHints;
 
@@ -37,75 +38,38 @@ public final class OsmTrack {
 
   public String name = "unset";
 
+
+  private final Map<Long, List<OsmPathElement>> nodesMap = new HashMap<>();
+
+  private final Map<Long, List<OsmPathElement>> detourMap = new HashMap<>();
+
+
   public void addNode(OsmPathElement node) {
-    nodes.add(0, node);
+    mutableNodes.add(0, node);
+    nodesMap.computeIfAbsent(node.getIdFromPos(), k -> new ArrayList<>(1)).add(0, node);
+  }
+
+  public void appendNode(OsmPathElement node) {
+    mutableNodes.add(node);
+    nodesMap.computeIfAbsent(node.getIdFromPos(), k -> new ArrayList<>(1)).add(node);
   }
 
   public void registerDetourForId(long id, OsmPathElement detour) {
-    if (detourMap == null) {
-      detourMap = new CompactLongMap<>();
-    }
-    OsmPathElementHolder nh = new OsmPathElementHolder();
-    nh.node = detour;
-    OsmPathElementHolder h = detourMap.get(id);
-    if (h != null) {
-      while (h.nextHolder != null) {
-        h = h.nextHolder;
-      }
-      h.nextHolder = nh;
-    } else {
-      detourMap.fastPut(id, nh);
-    }
+    detourMap.computeIfAbsent(id, k -> new ArrayList<>(1)).add(detour);
   }
 
   public void copyDetours(OsmTrack source) {
-    detourMap = source.detourMap == null ? null : new FrozenLongMap<>(source.detourMap);
+    detourMap.clear();
+    detourMap.putAll(source.detourMap);
   }
 
   public void addDetours(OsmTrack source) {
-    if (detourMap != null) {
-      CompactLongMap<OsmPathElementHolder> tmpDetourMap = new CompactLongMap<>();
-
-      List oldlist = ((FrozenLongMap) detourMap).getValueList();
-      long[] oldidlist = ((FrozenLongMap) detourMap).getKeyArray();
-      for (int i = 0; i < oldidlist.length; i++) {
-        long id = oldidlist[i];
-        OsmPathElementHolder v = detourMap.get(id);
-
-        tmpDetourMap.put(id, v);
-      }
-
-      if (source.detourMap != null) {
-        long[] idlist = ((FrozenLongMap) source.detourMap).getKeyArray();
-        for (int i = 0; i < idlist.length; i++) {
-          long id = idlist[i];
-          OsmPathElementHolder v = source.detourMap.get(id);
-          if (!tmpDetourMap.contains(id) && source.nodesMap.contains(id)) {
-            tmpDetourMap.put(id, v);
-          }
-        }
-      }
-      detourMap = new FrozenLongMap<>(tmpDetourMap);
-    }
-  }
-
-  public void buildMap() {
-    nodesMap = new CompactLongMap<>();
-    for (OsmPathElement node : nodes) {
-      long id = node.getIdFromPos();
-      OsmPathElementHolder nh = new OsmPathElementHolder();
-      nh.node = node;
-      OsmPathElementHolder h = nodesMap.get(id);
-      if (h != null) {
-        while (h.nextHolder != null) {
-          h = h.nextHolder;
-        }
-        h.nextHolder = nh;
-      } else {
-        nodesMap.fastPut(id, nh);
+    for (Map.Entry<Long, List<OsmPathElement>> entry : source.detourMap.entrySet()) {
+      long id = entry.getKey();
+      if (!detourMap.containsKey(id) && source.nodesMap.containsKey(id)) {
+        detourMap.put(id, entry.getValue());
       }
     }
-    nodesMap = new FrozenLongMap<>(nodesMap);
   }
 
   public List<String> aggregateMessages() {
@@ -133,28 +97,27 @@ public final class OsmTrack {
   public void addNodes(OsmTrack t) {
     for (OsmPathElement n : t.nodes)
       addNode(n);
-    buildMap();
   }
 
   public boolean containsNode(GraphNode node) {
-    return nodesMap.contains(node.getIdFromPos());
+    return nodesMap.containsKey(node.getIdFromPos());
   }
 
   public OsmPathElement getLink(long n1, long n2) {
-    OsmPathElementHolder h = nodesMap.get(n2);
-    while (h != null) {
-      OsmPathElement e1 = h.node.origin;
-      if (e1 != null && e1.getIdFromPos() == n1) {
-        return h.node;
+    List<OsmPathElement> list = nodesMap.get(n2);
+    if (list != null) {
+      for (int i = 0; i < list.size(); i++) {
+        OsmPathElement node = list.get(i);
+        OsmPathElement e1 = node.origin;
+        if (e1 != null && e1.getIdFromPos() == n1) {
+          return node;
+        }
       }
-      h = h.nextHolder;
     }
     return null;
   }
 
   public void appendTrack(OsmTrack t) {
-    int i = 0;
-
     int ourSize = nodes.size();
     if (ourSize > 0 && t.nodes.size() > 1) {
       OsmPathElement olde = nodes.get(ourSize - 1);
@@ -162,14 +125,14 @@ public final class OsmTrack {
     }
     float t0 = ourSize > 0 ? nodes.get(ourSize - 1).getTime() : 0;
     float e0 = ourSize > 0 ? nodes.get(ourSize - 1).getEnergy() : 0;
-    for (i = 0; i < t.nodes.size(); i++) {
+    for (int i = 0; i < t.nodes.size(); i++) {
       OsmPathElement e = t.nodes.get(i);
       if (i == 0 && ourSize > 0 && nodes.get(ourSize - 1).getSElev() == Short.MIN_VALUE)
         nodes.get(ourSize - 1).setSElev(e.getSElev());
       if (i > 0 || ourSize == 0) {
         e.setTime(e.getTime() + t0);
         e.setEnergy(e.getEnergy() + e0);
-        nodes.add(e);
+        appendNode(e);
       }
     }
 
@@ -185,12 +148,7 @@ public final class OsmTrack {
         voiceHints.list.addAll(t.voiceHints.list);
       }
     } else {
-      if (detourMap == null) {
-        //copyDetours( t );
-        detourMap = t.detourMap;
-      } else {
-        addDetours(t);
-      }
+      addDetours(t);
     }
 
     distance += t.distance;
@@ -199,12 +157,6 @@ public final class OsmTrack {
     cost += t.cost;
     energy = (int) nodes.get(nodes.size() - 1).getEnergy();
   }
-
-  public int distance;
-  public int ascend;
-  public int plainAscend;
-  public int cost;
-  public int energy;
 
   public VoiceHint getVoiceHint(int i) {
     if (voiceHints == null) return null;
@@ -228,21 +180,11 @@ public final class OsmTrack {
     voiceHints.setTransportMode(rc.carMode, rc.bikeMode);
     voiceHints.turnInstructionMode = rc.turnInstructionMode;
 
-    if (detourMap == null) {
+    if (detourMap.isEmpty()) {
       return;
     }
     int nodeNr = nodes.size() - 1;
-    int i = nodeNr;
     OsmPathElement node = nodes.get(nodeNr);
-    while (node != null) {
-      if (node.origin != null) {
-      }
-      node = node.origin;
-    }
-
-    i = 0;
-
-    node = nodes.get(nodeNr);
     List<VoiceHint> inputs = new ArrayList<>();
     while (node != null) {
       if (node.origin != null) {
@@ -254,18 +196,11 @@ public final class OsmTrack {
         input.indexInTrack = --nodeNr;
         input.goodWay = node.message;
         input.oldWay = node.origin.message == null ? node.message : node.origin.message;
-        OsmPathElementHolder detours = detourMap.get(node.origin.getIdFromPos());
+        List<OsmPathElement> detours = detourMap.get(node.origin.getIdFromPos());
         if (nodeNr >= 0 && detours != null) {
-          OsmPathElementHolder h = detours;
-          while (h != null) {
-            OsmPathElement e = h.node;
+          for (OsmPathElement e : detours) {
             input.addBadWay(startSection(e, node.origin));
-            h = h.nextHolder;
           }
-        } else if (nodeNr == 0 && detours != null) {
-          OsmPathElementHolder h = detours;
-          OsmPathElement e = h.node;
-          input.addBadWay(startSection(e, e));
         }
       }
       node = node.origin;

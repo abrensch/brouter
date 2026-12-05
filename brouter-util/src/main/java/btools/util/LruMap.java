@@ -6,6 +6,15 @@ package btools.util;
  * @author ab
  */
 public final class LruMap {
+
+  public abstract static class LruMapNode {
+    LruMapNode nextInBin; // next entry for hash-bin
+    LruMapNode next; // next in lru sequence (towards mru)
+    LruMapNode previous; // previous in lru sequence (towards lru)
+
+    public int hash;
+  }
+
   private int hashbins;
   private int maxsize;
   private int size;

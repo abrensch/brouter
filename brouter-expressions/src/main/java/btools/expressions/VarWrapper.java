@@ -2,7 +2,7 @@ package btools.expressions;
 
 import java.util.Arrays;
 
-import btools.util.LruMapNode;
+import btools.util.LruMap.LruMapNode;
 
 public final class VarWrapper extends LruMapNode {
   float[] vars;

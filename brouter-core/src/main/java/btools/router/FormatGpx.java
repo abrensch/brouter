@@ -27,7 +27,7 @@ public class FormatGpx extends Formatter {
     }
   }
 
-  public String formatAsGpx(BufferedWriter sb, OsmTrack t) throws IOException {
+  private void formatAsGpx(BufferedWriter sb, OsmTrack t) throws IOException {
     int turnInstructionMode = t.voiceHints != null ? t.voiceHints.turnInstructionMode : 0;
 
     sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
@@ -72,15 +72,6 @@ public class FormatGpx extends Formatter {
       sb.append("  <name>").append(t.name).append("</name>\n");
       sb.append("  <extensions>\n");
       sb.append("   <brouter:info>").append(t.messageList.get(0)).append("</brouter:info>\n");
-      if (t.params != null && t.params.size() > 0) {
-        sb.append("   <brouter:params><![CDATA[");
-        int i = 0;
-        for (Map.Entry<String, String> e : t.params.entrySet()) {
-          if (i++ != 0) sb.append("&");
-          sb.append(e.getKey()).append("=").append(e.getValue());
-        }
-        sb.append("]]></brouter:params>\n");
-      }
       sb.append("  </extensions>\n");
       sb.append(" </metadata>\n");
     }
@@ -280,7 +271,5 @@ public class FormatGpx extends Formatter {
     sb.append("  </trkseg>\n");
     sb.append(" </trk>\n");
     sb.append("</gpx>\n");
-
-    return sb.toString();
   }
 }
