@@ -1,14 +1,5 @@
 package btools.router;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.StringWriter;
-import java.util.Map;
-
 public class FormatGpx extends Formatter {
   public FormatGpx(RoutingContext rc) {
     super(rc);
@@ -16,18 +7,8 @@ public class FormatGpx extends Formatter {
 
   @Override
   public String format(OsmTrack t) {
-    try {
-      StringWriter sw = new StringWriter(8192);
-      BufferedWriter bw = new BufferedWriter(sw);
-      formatAsGpx(bw, t);
-      bw.close();
-      return sw.toString();
-    } catch (Exception e) {
-      throw new RuntimeException(e);
-    }
-  }
+    StringBuilder sb = new StringBuilder(8192);
 
-  private void formatAsGpx(BufferedWriter sb, OsmTrack t) throws IOException {
     int turnInstructionMode = t.voiceHints != null ? t.voiceHints.turnInstructionMode : 0;
 
     sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
@@ -271,5 +252,7 @@ public class FormatGpx extends Formatter {
     sb.append("  </trkseg>\n");
     sb.append(" </trk>\n");
     sb.append("</gpx>\n");
+
+    return sb.toString();
   }
 }

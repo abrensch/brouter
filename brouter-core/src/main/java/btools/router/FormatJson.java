@@ -1,14 +1,9 @@
 package btools.router;
 
-import java.io.BufferedWriter;
-import java.io.StringWriter;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
-import java.util.List;
 import java.util.Locale;
 
-import btools.mapaccess.GraphNodeNamed;
-import btools.util.StringUtils;
 
 public class FormatJson extends Formatter {
 
