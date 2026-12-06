@@ -21,16 +21,7 @@ public class RoutingEngine {
 
   private static final int MAXNODES_ISLAND_CHECK = 500;
   private static final int MAX_ISLAND_RETRIES = 5;
-  private Set<Long> islandNodes = null; // blacklist for waypoint matching
 
-
-  protected OsmTrack foundTrack = new OsmTrack();
-
-  protected String errorMessage = null;
-
-  private volatile boolean terminated;
-
-  protected File segmentDir;
   protected RoutingContext routingContext;
 
   public double airDistanceCostFactor;
@@ -40,18 +31,17 @@ public class RoutingEngine {
   private long startTime;
   private long maxRunningTime;
 
-  public RoutingEngine(File segmentDir, File profileDir,
-                       List<GraphNodeNamed> waypoints, RoutingContext rc) {
-    this.segmentDir = segmentDir;
+  public OsmTrack doRun(File segmentDir, File profileDir,
+                    List<GraphNodeNamed> waypoints, RoutingContext rc, long maxRunningTime) {
     this.waypoints = waypoints;
     this.routingContext = rc;
-
-    ProfileCache.parseProfile(profileDir, rc);
-  }
-
-  public void doRun(long maxRunningTime) {
     if (waypoints.size() < 2) {
       throw new IllegalArgumentException("we need two lat/lon points at least!");
+    }
+    try {
+      ProfileCache.parseProfile(profileDir, rc);
+    } catch (Throwable t) {
+      throw convertException( t );
     }
     try (NodesCache nodesCache = new NodesCache(segmentDir, "gd5", routingContext.expCtxWay)) {
       startTime = System.currentTimeMillis();
@@ -59,10 +49,9 @@ public class RoutingEngine {
       int nsections = waypoints.size() - 1;
       OsmTrack[] refTracks = new OsmTrack[nsections]; // used ways for alternatives
       OsmTrack[] lastTracks = new OsmTrack[nsections];
-      OsmTrack track = null;
       ArrayList<String> messageList = new ArrayList<>();
       for (int i = 0; ; i++) {
-        track = findTrack(nodesCache, refTracks, lastTracks);
+        OsmTrack track = findTrack(nodesCache, refTracks, lastTracks);
         track.message = "track-length = " + track.distance + " filtered ascend = " + track.ascend
           + " plain-ascend = " + track.plainAscend + " cost=" + track.cost;
         if (track.energy != 0) {
@@ -73,22 +62,22 @@ public class RoutingEngine {
         messageList.add(track.message);
         track.messageList = messageList;
         if (i == routingContext.getAlternativeIdx(0, 3)) {
-          foundTrack = track;
-        } else {
-          continue;
+          return track;
         }
-        break;
       }
-    } catch (IllegalArgumentException e) {
-      setError(e);
-    } catch (Exception e) {
-      setError(e);
-    } catch (Error e) {
-      cleanOnOOM();
-      setError(e);
+    } catch (Throwable t) {
+      throw convertException( t );
     } finally {
       ProfileCache.releaseProfile(routingContext);
     }
+  }
+
+  private RuntimeException convertException( Throwable t ) {
+    if ( t instanceof RuntimeException re && re.getMessage() != null ) {
+      return re;
+    }
+    routingContext.monitor.logError("unexpected routing error", t);
+    return new RuntimeException(t.toString(),t);
   }
 
   // fills NoData elevations: start with the first real one, then carry the last real one to the right
@@ -113,14 +102,6 @@ public class RoutingEngine {
     }
   }
 
-  private void setError(Throwable t) {
-    errorMessage = t instanceof RuntimeException ? t.getMessage() : t.toString();
-  }
-
-  public void cleanOnOOM() {
-    terminate();
-  }
-
   /**
    * Matches the waypoints to the routing graph. Includes the island check:
    * every waypoint must be able to leave and to be reached (restricted search
@@ -128,6 +109,9 @@ public class RoutingEngine {
    * the island nodes are blacklisted and the matching is repeated.
    */
   private void matchWaypoints(NodesCache nodesCache) {
+
+    Set<Long> islandNodes = null; // blacklist for waypoint matching
+
     for (int retries = 0; ; retries++) {
       matchedWaypoints = new ArrayList<>();
       for (GraphNodeNamed wp : waypoints) {
@@ -136,7 +120,8 @@ public class RoutingEngine {
         mwp.name = wp.name;
         matchedWaypoints.add(mwp);
       }
-      matchWaypointsToNodes(nodesCache, matchedWaypoints);
+      resetCache(nodesCache, false);
+      nodesCache.matchWaypointsToNodes(matchedWaypoints, routingContext.waypointCatchingRange, islandNodes);
 
       try {
         checkIslands(nodesCache);
@@ -179,7 +164,6 @@ public class RoutingEngine {
       matchWaypoints(nodesCache);
     }
 
-    OsmPath.seg = 1; // set segment counter
     for (int i = 0; i < matchedWaypoints.size() - 1; i++) {
       if (lastTracks[i] != null) {
         if (refTracks[i] == null) refTracks[i] = new OsmTrack();
@@ -194,8 +178,6 @@ public class RoutingEngine {
       } else {
         seg = searchTrack(nodesCache, matchedWaypoints.get(i), matchedWaypoints.get(i + 1), refTracks[i]);
       }
-      if (seg == null)
-        return null;
 
       totaltrack.appendTrack(seg);
       lastTracks[i] = seg;
@@ -236,12 +218,6 @@ public class RoutingEngine {
     if (first != null) {
       t.plainAscend = (int) ((first.getSElev() - last.getSElev()) * eleFactor + 0.5);
     }
-  }
-
-  // geometric position matching finding the nearest routable way-section
-  private void matchWaypointsToNodes(NodesCache nodesCache, List<MatchedWaypoint> unmatchedWaypoints) {
-    resetCache(nodesCache, false);
-    nodesCache.matchWaypointsToNodes(unmatchedWaypoints, routingContext.waypointCatchingRange, islandNodes);
   }
 
   private OsmTrack searchTrack(NodesCache nodesCache, MatchedWaypoint startWp, MatchedWaypoint endWp, OsmTrack refTrack) {
@@ -334,7 +310,7 @@ public class RoutingEngine {
     }
 
     for (; ; ) {
-      if (terminated) {
+      if (routingContext.monitor.isTerminated()) {
         throw new IllegalArgumentException("operation killed by thread-priority-watchdog after " + (System.currentTimeMillis() - startTime) / 1000 + " seconds");
       }
 
@@ -515,17 +491,5 @@ public class RoutingEngine {
       track.copyDetours(guideTrack);
     }
     return track;
-  }
-
-  public OsmTrack getFoundTrack() {
-    return foundTrack;
-  }
-
-  public String getErrorMessage() {
-    return errorMessage;
-  }
-
-  public void terminate() {
-    terminated = true;
   }
 }

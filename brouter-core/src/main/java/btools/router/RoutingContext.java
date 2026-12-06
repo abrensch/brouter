@@ -31,6 +31,11 @@ public final class RoutingContext {
   public String profileName;
   public long profileTimestamp;
 
+  /**
+   * Cancellation and logging callback of the environment (e.g. the server).
+   */
+  public RoutingMonitor monitor = RoutingMonitor.NONE;
+
   public Map<String, String> keyValues;
 
   public BExpressionContextWay expCtxWay;

@@ -82,8 +82,6 @@ abstract class OsmPath {
 
   protected abstract void init(OsmPath orig);
 
-  static int seg = 1;
-
   protected void addAdditionalPenalty(OsmTrack refTrack, boolean detailMode, OsmPath origin, GraphLink link, RoutingContext rc) {
     byte[] description = link.wayDescription;
 

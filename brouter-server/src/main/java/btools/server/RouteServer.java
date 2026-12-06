@@ -7,21 +7,17 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
-import java.io.UnsupportedEncodingException;
 import java.io.Writer;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.net.URLDecoder;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.PriorityQueue;
-import java.util.StringTokenizer;
 import java.util.zip.GZIPOutputStream;
 
 import btools.mapaccess.GraphNodeNamed;
@@ -29,11 +25,12 @@ import btools.router.OsmTrack;
 import btools.router.ProfileCache;
 import btools.router.RoutingContext;
 import btools.router.RoutingEngine;
+import btools.router.RoutingMonitor;
 import btools.router.RoutingParamCollector;
 import btools.server.request.RequestHandler;
 import btools.server.request.ServerHandler;
 
-public class RouteServer extends Thread implements Comparable<RouteServer> {
+public class RouteServer extends Thread implements Comparable<RouteServer>, RoutingMonitor {
   static final String HTTP_STATUS_OK = "200 OK";
   static final String HTTP_STATUS_BAD_REQUEST = "400 Bad Request";
   static final String HTTP_STATUS_FORBIDDEN = "403 Forbidden";
@@ -43,15 +40,25 @@ public class RouteServer extends Thread implements Comparable<RouteServer> {
   public ServiceContext serviceContext;
 
   private Socket clientSocket = null;
-  private RoutingEngine cr = null;
   private volatile boolean terminated;
+  private volatile boolean stopRequested;
   private long starttime;
 
   private static Object threadPoolSync = new Object();
 
   public void stopRouter() {
-    RoutingEngine e = cr;
-    if (e != null) e.terminate();
+    stopRequested = true;
+  }
+
+  @Override
+  public boolean isTerminated() {
+    return stopRequested;
+  }
+
+  @Override
+  public void logError(String message, Throwable cause) {
+    System.out.println("RouteServer: " + message + ": " + cause);
+    cause.printStackTrace();
   }
 
   private static DateFormat tsFormat = new SimpleDateFormat("dd.MM.yy HH:mm", new Locale("en", "US"));
@@ -123,31 +130,30 @@ public class RouteServer extends Thread implements Comparable<RouteServer> {
       List<GraphNodeNamed> wplist = routingParamCollector.getWayPointList(params.get("lonlats"));
 
       routingParamCollector.setParams(rc, wplist, params);
+      rc.monitor = this;
 
-      cr = new RoutingEngine(serviceContext.segmentDir, new File( serviceContext.profileDir ), wplist, rc);
-      cr.doRun(maxRunningTime);
-
-      if (cr.getErrorMessage() != null) {
+      OsmTrack track;
+      try {
+        track = new RoutingEngine().doRun(serviceContext.segmentDir, new File(serviceContext.profileDir), wplist, rc, maxRunningTime);
+      } catch (RuntimeException e) {
         writeHttpHeader(bw, HTTP_STATUS_BAD_REQUEST);
-        bw.write(cr.getErrorMessage());
+        bw.write(e.getMessage());
         bw.write("\n");
-      } else {
-        OsmTrack track = cr.getFoundTrack();
+        bw.flush();
+        return;
+      }
 
-        String headers = encodings == null || encodings.indexOf("gzip") < 0 ? null : "Content-Encoding: gzip\n";
-        writeHttpHeader(bw, handler.getMimeType(), handler.getFileName(), headers, HTTP_STATUS_OK);
-        if (track != null) {
-          if (headers != null) { // compressed
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            Writer w = new OutputStreamWriter(new GZIPOutputStream(baos), "UTF-8");
-            w.write(handler.formatTrack(track));
-            w.close();
-            bw.flush();
-            clientSocket.getOutputStream().write(baos.toByteArray());
-          } else {
-            bw.write(handler.formatTrack(track));
-          }
-        }
+      String headers = encodings == null || encodings.indexOf("gzip") < 0 ? null : "Content-Encoding: gzip\n";
+      writeHttpHeader(bw, handler.getMimeType(), handler.getFileName(), headers, HTTP_STATUS_OK);
+      if (headers != null) { // compressed
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        Writer w = new OutputStreamWriter(new GZIPOutputStream(baos), "UTF-8");
+        w.write(handler.formatTrack(track));
+        w.close();
+        bw.flush();
+        clientSocket.getOutputStream().write(baos.toByteArray());
+      } else {
+        bw.write(handler.formatTrack(track));
       }
       bw.flush();
     } catch (Throwable e) {
@@ -159,7 +165,6 @@ public class RouteServer extends Thread implements Comparable<RouteServer> {
       System.out.println("RouteServer got exception (will continue): " + e);
       e.printStackTrace();
     } finally {
-      cr = null;
       if (br != null)
         try {
           br.close();
