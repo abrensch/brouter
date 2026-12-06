@@ -284,20 +284,23 @@ assign footaccess =
        else if foot= then defaultaccess
        else not foot=private|no|use_sidepath
 
-# Access penalty, per meter. Ways open to bikes but not to pedestrians:
-# car-free cycleways and paths 0 (in Switzerland skaters may use cycle
-# paths, VRV Art. 50); roads tagged foot=no or use_sidepath, foot=private
-# and motorroads that allow bikes +8, so a parallel sidewalk wins but a
-# short stretch with no alternative (e.g. a bridge) stays usable.
-# Otherwise: bikes allowed 0, pedestrians only 2, cycle route without
-# access 15, neither excluded.
+# Access penalty, per meter, for ways open to bikes but not pedestrians:
+# 0 on car-free ways and quiet streets (where foot=use_sidepath often just
+# means a separately mapped sidewalk), +8 on main roads, foot=private and
+# motorroads, so a parallel path wins. Otherwise: bikes allowed 0,
+# pedestrians only 2, cycle route without access 15, neither excluded.
 assign footdenied_carfree =
        and not foot=private
            ( or highway=cycleway|path|track|footway|bridleway|pedestrian
                 ( and foot= access=no ) )
 
+assign ismainroad = highway=trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link
+
 assign accesspenalty =
-       if ( and not footaccess bikeaccess ) then ( if footdenied_carfree then 0 else 8 )
+       if ( and not footaccess bikeaccess ) then
+          ( if footdenied_carfree then 0
+            else if ( and not foot=private and not motorroad=yes not ismainroad ) then 0
+            else 8 )
        else if bikeaccess then 0
        else if footaccess then 2
        else if any_cycleroute then 15
