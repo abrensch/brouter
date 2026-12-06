@@ -331,7 +331,7 @@ abstract class OsmPath implements OsmLinkHolder {
 
       if (stopAtEndpoint) {
         if (recordTransferNodes) {
-          originElement = OsmPathElement.create(rc.ilonshortest, rc.ilatshortest, originEle2, originElement);
+          originElement = OsmPathElement.create(rc.ilonshortest, rc.ilatshortest, ele2, originElement);
           originElement.cost = cost;
           if (message != null) {
             originElement.message = message;
