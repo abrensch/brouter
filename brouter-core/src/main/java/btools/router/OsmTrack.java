@@ -39,23 +39,63 @@ public final class OsmTrack {
   public String name = "unset";
 
 
-  private final Map<Long, List<OsmPathElement>> nodesMap = new HashMap<>();
+  /**
+   * Mutable long wrapper, used as map key. A single instance (probeKey)
+   * is reused for lookups to avoid allocations.
+   */
+  private static final class LongKey {
+    long id;
 
-  private final Map<Long, List<OsmPathElement>> detourMap = new HashMap<>();
+    LongKey(long id) {
+      this.id = id;
+    }
 
+    @Override
+    public boolean equals(Object o) {
+      return o instanceof LongKey && ((LongKey) o).id == id;
+    }
+
+    @Override
+    public int hashCode() {
+      return Long.hashCode(id);
+    }
+  }
+
+  private final LongKey probeKey = new LongKey(0);
+
+  // values are either a single OsmPathElement or a List<OsmPathElement>
+  private final Map<LongKey, Object> nodesMap = new HashMap<>();
+
+  private final Map<LongKey, Object> detourMap = new HashMap<>();
+
+  @SuppressWarnings("unchecked")
+  private void putElement(Map<LongKey, Object> map, long id, OsmPathElement e) {
+    probeKey.id = id;
+    Object o = map.get(probeKey);
+    if (o == null) {
+      map.put(new LongKey(id), e);
+    } else if (o instanceof List) {
+      ((List<OsmPathElement>) o).add(e);
+    } else {
+      List<OsmPathElement> list = new ArrayList<>(2);
+      list.add((OsmPathElement) o);
+      list.add(e);
+      map.put(probeKey, list); // key already present, probeKey is not stored
+    }
+  }
 
   public void addNode(OsmPathElement node) {
     mutableNodes.add(0, node);
-    nodesMap.computeIfAbsent(node.getIdFromPos(), k -> new ArrayList<>(1)).add(0, node);
+    putElement(nodesMap, node.getIdFromPos(), node);
   }
 
   public void appendNode(OsmPathElement node) {
     mutableNodes.add(node);
-    nodesMap.computeIfAbsent(node.getIdFromPos(), k -> new ArrayList<>(1)).add(node);
+    putElement(nodesMap, node.getIdFromPos(), node);
   }
 
   public void registerDetourForId(long id, OsmPathElement detour) {
-    detourMap.computeIfAbsent(id, k -> new ArrayList<>(1)).add(detour);
+    putElement(detourMap, id, detour);
   }
 
   public void copyDetours(OsmTrack source) {
@@ -64,10 +104,10 @@ public final class OsmTrack {
   }
 
   public void addDetours(OsmTrack source) {
-    for (Map.Entry<Long, List<OsmPathElement>> entry : source.detourMap.entrySet()) {
-      long id = entry.getKey();
-      if (!detourMap.containsKey(id) && source.nodesMap.containsKey(id)) {
-        detourMap.put(id, entry.getValue());
+    for (Map.Entry<LongKey, Object> entry : source.detourMap.entrySet()) {
+      LongKey key = entry.getKey();
+      if (!detourMap.containsKey(key) && source.nodesMap.containsKey(key)) {
+        detourMap.put(key, entry.getValue());
       }
     }
   }
@@ -100,21 +140,30 @@ public final class OsmTrack {
   }
 
   public boolean containsNode(GraphNode node) {
-    return nodesMap.containsKey(node.getIdFromPos());
+    probeKey.id = node.getIdFromPos();
+    return nodesMap.containsKey(probeKey);
   }
 
   public OsmPathElement getLink(long n1, long n2) {
-    List<OsmPathElement> list = nodesMap.get(n2);
-    if (list != null) {
-      for (int i = 0; i < list.size(); i++) {
-        OsmPathElement node = list.get(i);
-        OsmPathElement e1 = node.origin;
-        if (e1 != null && e1.getIdFromPos() == n1) {
-          return node;
-        }
+    probeKey.id = n2;
+    Object o = nodesMap.get(probeKey);
+    if (o == null) {
+      return null;
+    }
+    if (o instanceof OsmPathElement) {
+      return isLink((OsmPathElement) o, n1) ? (OsmPathElement) o : null;
+    }
+    for (Object e : (List<?>) o) {
+      if (isLink((OsmPathElement) e, n1)) {
+        return (OsmPathElement) e;
       }
     }
     return null;
+  }
+
+  private static boolean isLink(OsmPathElement node, long n1) {
+    OsmPathElement e1 = node.origin;
+    return e1 != null && e1.getIdFromPos() == n1;
   }
 
   public void appendTrack(OsmTrack t) {
@@ -196,10 +245,15 @@ public final class OsmTrack {
         input.indexInTrack = --nodeNr;
         input.goodWay = node.message;
         input.oldWay = node.origin.message == null ? node.message : node.origin.message;
-        List<OsmPathElement> detours = detourMap.get(node.origin.getIdFromPos());
-        if (nodeNr >= 0 && detours != null) {
-          for (OsmPathElement e : detours) {
-            input.addBadWay(startSection(e, node.origin));
+        if (nodeNr >= 0) {
+          probeKey.id = node.origin.getIdFromPos();
+          Object detours = detourMap.get(probeKey);
+          if (detours instanceof OsmPathElement) {
+            input.addBadWay(startSection((OsmPathElement) detours, node.origin));
+          } else if (detours != null) {
+            for (Object e : (List<?>) detours) {
+              input.addBadWay(startSection((OsmPathElement) e, node.origin));
+            }
           }
         }
       }

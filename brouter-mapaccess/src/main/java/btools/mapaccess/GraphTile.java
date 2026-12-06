@@ -168,7 +168,7 @@ public final class GraphTile {
       node.sElev = (short) nodeEleDiff.decode();
 
       if (isTransferNode) {
-        node.setBits(GraphNode.TRANSFERNODE_BIT); // preserve the transfer-node info
+
         continue; // node feature processing only for network nodes
       }
 
