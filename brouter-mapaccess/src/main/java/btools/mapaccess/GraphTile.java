@@ -177,6 +177,7 @@ public final class GraphTile {
         if ( feature == 0L ) {
           break; // no more node features
         }
+        long featureBits = bis.decodeUnsignedVarBits(); // payload length in bits (excluding id and length)
         if ( feature == 1L ) {
           TagValueWrapper nodeTags = nodeTagDecoder.decodeObject();
           node.nodeDescription = nodeTags == null ? null : nodeTags.data; // TODO: unified?
@@ -191,7 +192,12 @@ public final class GraphTile {
           tr.toLat = (int) (node.iLat + bis.decodeSignedVarBits(10));
           node.addTurnRestriction(tr);
         } else {
-          throw new RuntimeException( "unknown node feature: " + feature );
+          // unknown feature (newer format): skip the payload
+          while ( featureBits > 0 ) {
+            int chunk = (int) Math.min(featureBits, 64L);
+            bis.decodeBits(chunk);
+            featureBits -= chunk;
+          }
         }
       }
     }
@@ -253,9 +259,12 @@ public final class GraphTile {
     Number2PassEncoder extDiffEncoder = new Number2PassEncoder();
     Number2PassEncoder largeDiffEncoder = new Number2PassEncoder();
 
+    List<Integer> nodeFeatureBits = new ArrayList<>(); // store length of node features in pass1
+
     for (int pass = 1;; pass++) { // 2 passes: huffman-stats, final write
 
       int[] linksReceived = new int[size];
+      int nodeFeatureIndex = 0;
 
       // pass 1 only collects statistics and writes to /dev/null
       BitOutputStream bos = pass == 2 ? out : new BitOutputStream( OutputStream.nullOutputStream() );
@@ -328,19 +337,25 @@ public final class GraphTile {
          if ( !isTransferNode ) { // node features for network nodes only
           if ( node.nodeDescription != null ) {
             bos.encodeUnsignedVarBits(1L );  // node tags follow
+            bos.encodeUnsignedVarBits(pass==1 ? 0 : nodeFeatureBits.get(nodeFeatureIndex++));  // payload length
+            long start = bos.getBitPosition();
             nodeTagEncoder.encodeTagValues(node.nodeDescription);
+            nodeFeatureBits.add( (int) (bos.getBitPosition() - start) );
           }
 
           // write turn restrictions
           TurnRestriction tr = node.firstRestriction;
           while (tr != null) {
             bos.encodeUnsignedVarBits(2L );  // TR follows
+            bos.encodeUnsignedVarBits(pass==1 ? 0 : nodeFeatureBits.get(nodeFeatureIndex++));  // payload length
+            long start = bos.getBitPosition();
             bos.encodeBit(tr.isPositive);
             bos.encodeUnsignedVarBits(tr.exceptions, 10);
             bos.encodeSignedVarBits(tr.fromLon - node.iLon, 10);
             bos.encodeSignedVarBits(tr.fromLat - node.iLat, 10);
             bos.encodeSignedVarBits(tr.toLon - node.iLon, 10);
             bos.encodeSignedVarBits(tr.toLat - node.iLat, 10);
+            nodeFeatureBits.add( (int) (bos.getBitPosition() - start) );
             tr = tr.next;
           }
           bos.encodeUnsignedVarBits(0L );  // node features finished
