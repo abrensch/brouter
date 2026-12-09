@@ -11,23 +11,23 @@ import java.util.Arrays;
  * Using the Huffman encoder from the statcoding lib
  * (which is a 2-pass encoder using a static tree)
  */
-public final class TagValueEncoder extends HuffmanEncoder<TagValueEncoder.TagValueWrapper> {
+public final class DescriptionEncoder extends HuffmanEncoder<DescriptionEncoder.DescriptionWrapper> {
 
   /**
-   * TagValueWrapper wraps a description bitmap
+   * DescriptionWrapper wraps a description byte array
    * to provide an object instance with content-based
    * equals/hashCode as needed by the Huffman-Codec
    */
-  public static final class TagValueWrapper {
+  public static final class DescriptionWrapper {
     final byte[] data;
 
-    TagValueWrapper(byte[] data) {
+    DescriptionWrapper(byte[] data) {
       this.data = data;
     }
 
     @Override
     public boolean equals(Object obj) {
-      return obj instanceof TagValueWrapper w && Arrays.equals(data, w.data );
+      return obj instanceof DescriptionWrapper w && Arrays.equals(data, w.data );
     }
 
     @Override
@@ -37,9 +37,9 @@ public final class TagValueEncoder extends HuffmanEncoder<TagValueEncoder.TagVal
   }
 
   @Override
-  protected void encodeObjectToStream(TagValueWrapper tagValues) throws IOException {
+  protected void encodeObjectToStream(DescriptionWrapper description) throws IOException {
     // write byte array bit-aligned to stream, null/empty aware
-    byte[] data = tagValues.data;
+    byte[] data = description.data;
     bos.encodeUnsignedVarBits(data == null ? 0L : (long) data.length + 1L);
     if (data != null) {
       for (byte b : data) {
@@ -48,7 +48,8 @@ public final class TagValueEncoder extends HuffmanEncoder<TagValueEncoder.TagVal
     }
   }
 
-  public void encodeTagValues( byte[] tagValues ) throws IOException {
-    encodeObject(new TagValueWrapper(tagValues));
+  public void encodeDescription(byte[] description) throws IOException {
+    encodeObject(new DescriptionWrapper(description));
   }
 }
+

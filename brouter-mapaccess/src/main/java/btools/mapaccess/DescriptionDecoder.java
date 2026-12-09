@@ -10,11 +10,11 @@ import java.io.IOException;
  * Using the Huffman decoder from the statcoding lib
  * (which is a 2-pass encoder using a static tree)
  */
-public final class TagValueDecoder extends HuffmanDecoder<byte[]> {
+public final class DescriptionDecoder extends HuffmanDecoder<byte[]> {
 
-  private final TagValueValidator validator;
+  private final WayDescriptionValidator validator;
 
-  public TagValueDecoder( TagValueValidator validator) {
+  public DescriptionDecoder(WayDescriptionValidator validator) {
     this.validator = validator;
   }
   @Override
@@ -34,3 +34,4 @@ public final class TagValueDecoder extends HuffmanDecoder<byte[]> {
     return validator == null ? res : validator.validate(res);
   }
 }
+

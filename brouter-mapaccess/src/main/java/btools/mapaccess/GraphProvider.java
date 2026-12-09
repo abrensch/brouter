@@ -19,16 +19,16 @@ public final class GraphProvider implements AutoCloseable {
 
   private final Map<Long, GraphNode> hollowNodes = new HashMap<>(4096);
 
-  private final TagValueValidator wayValidator;
+  private final WayDescriptionValidator wayDescriptionValidator;
 
   private String currentFileName;
 
   private final Map<String, GraphFile> fileCache = new HashMap<>(4);
 
-  public GraphProvider(File segmentDir, String fileSuffix, TagValueValidator wayValidator) {
+  public GraphProvider(File segmentDir, String fileSuffix, WayDescriptionValidator wayDescriptionValidator) {
     this.segmentDir = segmentDir;
     this.fileSuffix = fileSuffix;
-    this.wayValidator = wayValidator;
+    this.wayDescriptionValidator = wayDescriptionValidator;
 
     if (!this.segmentDir.isDirectory()) {
       throw new RuntimeException("segment directory " + segmentDir.getAbsolutePath() + " does not exist");
@@ -54,7 +54,7 @@ public final class GraphProvider implements AutoCloseable {
       if (osmf == null) {
         return false;
       }
-      osmf.checkDecodeTile(template, wayValidator, waypointMatcher, hollowNodes);
+      osmf.checkDecodeTile(template, wayDescriptionValidator, waypointMatcher, hollowNodes);
       return true;
     } catch (IOException re) {
       throw new RuntimeException(re.getMessage());

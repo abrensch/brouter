@@ -40,7 +40,7 @@ public final class GraphTile {
    * <p>
    * Nodes are created lazily: an {@link GraphNode} instance is only allocated
    * (or taken over from {@code hollowNodes}) when at least one routable link
-   * (way description != null, as decided by {@code wayValidator}) touches it.
+   * (way description != null, as decided by {@code wayDescriptionValidator}) touches it.
    * <p>
    * The codec uses advanced statistical coding techniques as provided by the
    * {@link btools.statcoding} package.
@@ -49,17 +49,17 @@ public final class GraphTile {
    * it is removed from hollow noded and has it's hollow bit cleared.
    *
    * @param buffer          the serialized tile data
-   * @param wayValidator    validator deciding which way tags are routable
+   * @param wayDescriptionValidator validator deciding which ways are routable
    * @param waypointMatcher optional matcher called for each woven link, may be null
    * @param hollowNodes     global map of known hollow nodes, maintaining object identity across tiles
    * @return the number of bytes consumed from the buffer
    * @throws IOException      if shit happens
    */
-  public int decodeTile(byte[] buffer, TagValueValidator wayValidator, WaypointMatcher waypointMatcher, Map<Long, GraphNode> hollowNodes) throws IOException {
+  public int decodeTile(byte[] buffer, WayDescriptionValidator wayDescriptionValidator, WaypointMatcher waypointMatcher, Map<Long, GraphNode> hollowNodes) throws IOException {
 
     BitInputStream bis = new BitInputStream( new ByteArrayInputStream( buffer ) );
-    TagValueDecoder wayTagDecoder = new TagValueDecoder(wayValidator);
-    TagValueDecoder nodeTagDecoder = new TagValueDecoder(null);
+    DescriptionDecoder wayDescriptionDecoder = new DescriptionDecoder(wayDescriptionValidator);
+    DescriptionDecoder nodeDescriptionDecoder = new DescriptionDecoder(null);
     HuffmanDecoder<Integer> indexDeltaDecoder1 = new HuffmanDecoder<>() {
       protected Integer decodeObjectFromStream() throws IOException {
         return (int)bis.decodeBits(3); // 0=no more link 1=big delta 2..30 = delta+16
@@ -78,8 +78,8 @@ public final class GraphTile {
     Number2PassDecoder extDiffDecoder = new Number2PassDecoder();
     Number2PassDecoder largeDiffDecoder = new Number2PassDecoder();
     AdaptiveDiffDecoder nodeEleDiff = new AdaptiveDiffDecoder(bis);
-    wayTagDecoder.init( bis, 10 );
-    nodeTagDecoder.init( bis, 10 );
+    wayDescriptionDecoder.init( bis, 10 );
+    nodeDescriptionDecoder.init( bis, 10 );
     indexDeltaDecoder1.init( bis, 7 );
     indexDeltaDecoder2.init( bis, 7 );
     linkCountDecoder.init( bis, 5 );
@@ -117,7 +117,7 @@ public final class GraphTile {
           }
         } else {
           isReverse = bis.decodeBit();
-          wayDescription = wayTagDecoder.decodeObject();
+          wayDescription = wayDescriptionDecoder.decodeObject();
         }
         linksReceived[n]++;
         if (!isExternal) {
@@ -177,7 +177,7 @@ public final class GraphTile {
         }
         long featureBits = bis.decodeUnsignedVarBits(); // payload length in bits (excluding id and length)
         if ( feature == 1L ) {
-          node.nodeDescription = nodeTagDecoder.decodeObject(); // TODO: unified?
+          node.nodeDescription = nodeDescriptionDecoder.decodeObject();
         } else if ( feature == 2L ){
           // decode TR
           TurnRestriction tr = new TurnRestriction();
@@ -236,8 +236,8 @@ public final class GraphTile {
       nodeArray[nodeIdx] = node;
       idMap.put(node.getIdFromPos(), nodeIdx++);
     }
-    TagValueEncoder wayTagEncoder = new TagValueEncoder();
-    TagValueEncoder nodeTagEncoder = new TagValueEncoder();
+    DescriptionEncoder wayDescriptionEncoder = new DescriptionEncoder();
+    DescriptionEncoder nodeDescriptionEncoder = new DescriptionEncoder();
     HuffmanEncoder<Integer> indexDeltaEncoder1  = new HuffmanEncoder<>() {
       protected void encodeObjectToStream(Integer i) throws IOException {
         bos.encodeBits(3,i); // 0=extern, 1..31 = delta, 32=big Delta
@@ -265,8 +265,8 @@ public final class GraphTile {
 
       // pass 1 only collects statistics and writes to /dev/null
       BitOutputStream bos = pass == 2 ? out : new BitOutputStream( OutputStream.nullOutputStream() );
-      wayTagEncoder.init(bos);
-      nodeTagEncoder.init(bos);
+      wayDescriptionEncoder.init(bos);
+      nodeDescriptionEncoder.init(bos);
       indexDeltaEncoder1.init(bos);
       indexDeltaEncoder2.init(bos);
       linkCountEncoder.init(bos);
@@ -322,7 +322,7 @@ public final class GraphTile {
           }
           if ( !isTransferNode || linksReceived[nodeIndex] == 0 ) {
             bos.encodeBit(isReverse);
-            wayTagEncoder.encodeTagValues(link.wayDescription);
+            wayDescriptionEncoder.encodeDescription(link.wayDescription);
           }
           linksReceived[nodeIndex]++;
         }
@@ -336,7 +336,7 @@ public final class GraphTile {
             bos.encodeUnsignedVarBits(1L );  // node tags follow
             bos.encodeUnsignedVarBits(pass==1 ? 0 : nodeFeatureBits.get(nodeFeatureIndex++));  // payload length
             long start = bos.getBitPosition();
-            nodeTagEncoder.encodeTagValues(node.nodeDescription);
+            nodeDescriptionEncoder.encodeDescription(node.nodeDescription);
             nodeFeatureBits.add( bos.getBitPosition() - start );
           }
 

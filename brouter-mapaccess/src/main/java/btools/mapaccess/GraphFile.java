@@ -227,7 +227,7 @@ public final class GraphFile {
     }
   }
 
-  public void checkDecodeTile(GraphNode template, TagValueValidator wayValidator, WaypointMatcher waypointMatcher, Map<Long, GraphNode> hollowNodes)
+  public void checkDecodeTile(GraphNode template, WayDescriptionValidator wayDescriptionValidator, WaypointMatcher waypointMatcher, Map<Long, GraphNode> hollowNodes)
     throws Exception {
     int lonIdx = (template.iLon-iLonBase) / cellSize;
     int latIdx = (template.iLat-iLatBase) / cellSize;
@@ -235,12 +235,12 @@ public final class GraphFile {
     if ( !tileDecoded.get(subIdx) ) {
       int lonBase = lonIdx * cellSize + iLonBase;
       int latBase = latIdx * cellSize + iLatBase;
-      decodeTileForIndex(subIdx, lonBase, latBase, wayValidator, waypointMatcher, hollowNodes);
+      decodeTileForIndex(subIdx, lonBase, latBase, wayDescriptionValidator, waypointMatcher, hollowNodes);
       tileDecoded.set(subIdx);
     }
   }
 
-  private void decodeTileForIndex(int tileIdx, int lonBase, int latBase, TagValueValidator wayValidator,
+  private void decodeTileForIndex(int tileIdx, int lonBase, int latBase, WayDescriptionValidator wayDescriptionValidator,
                                  WaypointMatcher waypointMatcher, Map<Long, GraphNode> hollowNodes) throws IOException {
     long startPos = tileIndex[tileIdx];
     long endPos = tileIndex[tileIdx+1];
@@ -255,7 +255,7 @@ public final class GraphFile {
     byte[] ab = getDataFromFile(startPos, size, null);
     int decodedBytes = 0;
     try {
-      decodedBytes = new GraphTile(lonBase,latBase).decodeTile(ab, wayValidator, waypointMatcher, hollowNodes);
+      decodedBytes = new GraphTile(lonBase,latBase).decodeTile(ab, wayDescriptionValidator, waypointMatcher, hollowNodes);
     } finally {
       if (decodedBytes != size - 8) {
         checkCrc( ab, size, "tile-data" );
