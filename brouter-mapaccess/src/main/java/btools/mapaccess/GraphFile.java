@@ -145,11 +145,11 @@ public final class GraphFile {
       subs.add(null);
     }
     for (GraphNode n : nodes) {
-      int subLonIdx = (n.iLon - iLonBase) / cellSize;
-      int subLatIdx = (n.iLat - iLatBase) / cellSize;
-      if ( subLonIdx < 0 || subLonIdx >= divisor || subLatIdx < 0 || subLatIdx >= divisor ) {
+      if ( n.iLon < iLonBase || n.iLon >= iLonBase + 5000000 || n.iLat < iLatBase ||  n.iLat >= iLatBase + 5000000 ) {
         throw new IllegalArgumentException("node " + n + " is out of bounds for this GraphFile");
       }
+      int subLonIdx = (n.iLon - iLonBase) / cellSize;
+      int subLatIdx = (n.iLat - iLatBase) / cellSize;
       int si = subLatIdx * divisor + subLonIdx;
       if ( subs.get(si) == null ) {
         subs.set(si, new ArrayList<>());
