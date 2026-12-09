@@ -265,7 +265,7 @@ public final class GraphFile {
 
   /**
    * Reset this GraphFile to the state after
-   * is was opened (index decoded, bot no tile yet)
+   * is was opened (index decoded, but no tile yet)
    */
   void clean() {
     tileDecoded.clear();

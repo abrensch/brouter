@@ -138,7 +138,13 @@ public final class GraphProvider implements AutoCloseable {
     for (int idxLat = -1; idxLat <= 1; idxLat++)
       for (int idxLon = -1; idxLon <= 1; idxLon++) {
         if (idxLon != 0 || idxLat != 0) {
-          decodeSegmentFor(new GraphNode(n.iLon + d * idxLon, n.iLat + d * idxLat), false, waypointMatcher );
+          GraphNode nearBy;
+          try {
+            nearBy = new GraphNode(n.iLon + d * idxLon, n.iLat + d * idxLat);
+          } catch (Exception e) {
+            continue;  // thet's the end of the world
+          }
+          decodeSegmentFor(nearBy, false, waypointMatcher );
         }
       }
   }

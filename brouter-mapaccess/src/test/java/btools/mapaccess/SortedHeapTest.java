@@ -9,7 +9,7 @@ public class SortedHeapTest {
   @Test
   public void sortedHeapTest1() {
     SortedHeap<String> sh = new SortedHeap<>();
-    Random rnd = new Random();
+    Random rnd = new Random(652543 );
     for (int i = 0; i < 100000; i++) {
       int val = rnd.nextInt(1000000);
       sh.add(val, "" + val);
@@ -35,7 +35,6 @@ public class SortedHeapTest {
   @Test
   public void sortedHeapTest2() {
     SortedHeap<String> sh = new SortedHeap<>();
-    Random rnd = new Random();
     for (int i = 0; i < 100000; i++) {
       sh.add(i, "" + i);
     }
