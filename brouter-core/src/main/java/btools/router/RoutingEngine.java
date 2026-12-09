@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 import btools.mapaccess.MatchedWaypoint;
-import btools.mapaccess.NodesCache;
+import btools.mapaccess.GraphProvider;
 import btools.mapaccess.GraphNode;
 import btools.mapaccess.GraphNodeNamed;
 
@@ -39,7 +39,7 @@ public class RoutingEngine {
     } catch (Throwable t) {
       throw convertException( t );
     }
-    try (NodesCache nodesCache = new NodesCache(segmentDir, "gd5", routingContext.expCtxWay::validate)) {
+    try (GraphProvider graphProvider = new GraphProvider(segmentDir, "gd5", routingContext.expCtxWay::validate)) {
       this.maxRunningTime = maxRunningTime;
       int nsections = waypoints.size() - 1;
       OsmTrack[] refTracks = new OsmTrack[nsections]; // used ways for alternatives
@@ -50,7 +50,7 @@ public class RoutingEngine {
         throw new IllegalArgumentException( "alternativeIdx out of range: " + alternativeIdx );
       }
       for (int i = 0; ; i++) {
-        OsmTrack track = findTrack(nodesCache, refTracks, lastTracks);
+        OsmTrack track = findTrack(graphProvider, refTracks, lastTracks);
         track.message = "track-length = " + track.distance + " filtered ascend = " + track.ascend
           + " plain-ascend = " + track.plainAscend + " cost=" + track.cost;
         if (track.energy != 0) {
@@ -106,7 +106,7 @@ public class RoutingEngine {
    * in both directions). If a waypoint was matched into a routing island,
    * the island nodes are blacklisted and the matching is repeated.
    */
-  private void matchWaypoints(NodesCache nodesCache) {
+  private void matchWaypoints(GraphProvider graphProvider) {
 
     Set<Long> islandNodes = null; // blacklist for waypoint matching
 
@@ -118,11 +118,11 @@ public class RoutingEngine {
         mwp.name = wp.name;
         matchedWaypoints.add(mwp);
       }
-      resetCache(nodesCache, false);
-      nodesCache.matchWaypointsToNodes(matchedWaypoints, routingContext.waypointCatchingRange, islandNodes);
+      resetCache(graphProvider, false);
+      graphProvider.matchWaypointsToNodes(matchedWaypoints, routingContext.waypointCatchingRange, islandNodes);
 
       try {
-        checkIslands(nodesCache);
+        checkIslands(graphProvider);
         return;
       } catch (RoutingIslandException rie) {
         if (retries >= MAX_ISLAND_RETRIES) {
@@ -136,7 +136,7 @@ public class RoutingEngine {
     }
   }
 
-  private void checkIslands(NodesCache nodesCache) {
+  private void checkIslands(GraphProvider graphProvider) {
     airDistanceCostFactor = 0.;
     try {
       for (int i = 0; i < matchedWaypoints.size() - 1; i++) {
@@ -146,20 +146,20 @@ public class RoutingEngine {
         // an island is reported by a RoutingIslandException, a result
         // (track or null for the node limit) means there is none
         routingContext.inverseDirection = false;
-        findTrack(nodesCache, "start-island-check", from, to, null, null, MAXNODES_ISLAND_CHECK);
+        findTrack(graphProvider, "start-island-check", from, to, null, null, MAXNODES_ISLAND_CHECK);
         routingContext.inverseDirection = true;
-        findTrack(nodesCache, "target-island-check", to, from, null, null, MAXNODES_ISLAND_CHECK);
+        findTrack(graphProvider, "target-island-check", to, from, null, null, MAXNODES_ISLAND_CHECK);
       }
     } finally {
       routingContext.inverseDirection = false;
     }
   }
 
-  private OsmTrack findTrack(NodesCache nodesCache, OsmTrack[] refTracks, OsmTrack[] lastTracks) {
+  private OsmTrack findTrack(GraphProvider graphProvider, OsmTrack[] refTracks, OsmTrack[] lastTracks) {
     OsmTrack totaltrack = new OsmTrack();
 
     if (matchedWaypoints == null) { // could exist from the previous alternative level
-      matchWaypoints(nodesCache);
+      matchWaypoints(graphProvider);
     }
 
     for (int i = 0; i < matchedWaypoints.size() - 1; i++) {
@@ -171,10 +171,10 @@ public class RoutingEngine {
       OsmTrack seg;
       if (routingContext.inverseRouting) {
         routingContext.inverseDirection = true;
-        seg = searchTrack(nodesCache, matchedWaypoints.get(i + 1), matchedWaypoints.get(i), refTracks[i]);
+        seg = searchTrack(graphProvider, matchedWaypoints.get(i + 1), matchedWaypoints.get(i), refTracks[i]);
         routingContext.inverseDirection = false;
       } else {
-        seg = searchTrack(nodesCache, matchedWaypoints.get(i), matchedWaypoints.get(i + 1), refTracks[i]);
+        seg = searchTrack(graphProvider, matchedWaypoints.get(i), matchedWaypoints.get(i + 1), refTracks[i]);
       }
 
       totaltrack.appendTrack(seg);
@@ -218,7 +218,7 @@ public class RoutingEngine {
     }
   }
 
-  private OsmTrack searchTrack(NodesCache nodesCache, MatchedWaypoint startWp, MatchedWaypoint endWp, OsmTrack refTrack) {
+  private OsmTrack searchTrack(GraphProvider graphProvider, MatchedWaypoint startWp, MatchedWaypoint endWp, OsmTrack refTrack) {
     OsmTrack track = null;
     double[] airDistanceCostFactors = new double[]{
       routingContext.pass1coefficient,
@@ -232,7 +232,7 @@ public class RoutingEngine {
         continue;
       }
 
-      OsmTrack t = findTrack(nodesCache, cfi == 0 ? "pass0" : "pass1", startWp, endWp, track, refTrack);
+      OsmTrack t = findTrack(graphProvider, cfi == 0 ? "pass0" : "pass1", startWp, endWp, track, refTrack);
 
       if (t != null) {
         track = t;
@@ -246,7 +246,7 @@ public class RoutingEngine {
     airDistanceCostFactor = 0.;
     guideTrack = track;
     try {
-      OsmTrack tt = findTrack(nodesCache, "re-tracking", startWp, endWp, null, refTrack);
+      OsmTrack tt = findTrack(graphProvider, "re-tracking", startWp, endWp, null, refTrack);
       if (tt == null) throw new IllegalArgumentException("error re-tracking track");
       return tt;
     } finally {
@@ -255,16 +255,16 @@ public class RoutingEngine {
   }
 
 
-  private void resetCache(NodesCache nodesCache, boolean detailed) {
+  private void resetCache(GraphProvider graphProvider, boolean detailed) {
     routingContext.expCtxWay.setDecodeForbidden(detailed);
-    nodesCache.clean();
+    graphProvider.clean();
   }
 
-  private OsmTrack findTrack(NodesCache nodesCache, String operationName, MatchedWaypoint startWp, MatchedWaypoint endWp, OsmTrack costCuttingTrack, OsmTrack refTrack) {
-    return findTrack(nodesCache, operationName, startWp, endWp, costCuttingTrack, refTrack, 0);
+  private OsmTrack findTrack(GraphProvider graphProvider, String operationName, MatchedWaypoint startWp, MatchedWaypoint endWp, OsmTrack costCuttingTrack, OsmTrack refTrack) {
+    return findTrack(graphProvider, operationName, startWp, endWp, costCuttingTrack, refTrack, 0);
   }
 
-  private OsmTrack findTrack(NodesCache nodesCache, String operationName, MatchedWaypoint startWp, MatchedWaypoint endWp, OsmTrack costCuttingTrack, OsmTrack refTrack, int nodeLimit) {
+  private OsmTrack findTrack(GraphProvider graphProvider, String operationName, MatchedWaypoint startWp, MatchedWaypoint endWp, OsmTrack costCuttingTrack, OsmTrack refTrack, int nodeLimit) {
     try {
       List<GraphNode> wpts2 = new ArrayList<>();
       wpts2.add(startWp.waypoint);
@@ -272,12 +272,12 @@ public class RoutingEngine {
       routingContext.createNogoMatcher(wpts2 );
 
       boolean detailed = guideTrack != null;
-      resetCache(nodesCache, detailed);
+      resetCache(graphProvider, detailed);
 
-      return PathFinder.findTrack(nodesCache, routingContext, guideTrack, operationName, startWp, endWp,
+      return PathFinder.findTrack(graphProvider, routingContext, guideTrack, operationName, startWp, endWp,
         costCuttingTrack, refTrack, nodeLimit, airDistanceCostFactor, maxRunningTime);
     } finally {
-      nodesCache.clean();
+      graphProvider.clean();
     }
   }
 

@@ -22,18 +22,18 @@ public class WaypointInserter {
   /**
    * Insert the crosspoints for the start- and the end-waypoint into the graph.
    *
-   * @param nodesCache the node data provider
+   * @param graphProvider the graph data provider
    * @param startWP    the matched start waypoint
    * @param endWP      the matched end waypoint
    */
-  public WaypointInserter(NodesCache nodesCache, MatchedWaypoint startWP, MatchedWaypoint endWP) {
-    GraphNode s1 = nodesCache.getGraphNode(startWP.node1);
-    GraphNode s2 = nodesCache.getGraphNode(startWP.node2);
-    GraphNode e1 = nodesCache.getGraphNode(endWP.node1);
-    GraphNode e2 = nodesCache.getGraphNode(endWP.node2);
+  public WaypointInserter(GraphProvider graphProvider, MatchedWaypoint startWP, MatchedWaypoint endWP) {
+    GraphNode s1 = graphProvider.getGraphNode(startWP.node1);
+    GraphNode s2 = graphProvider.getGraphNode(startWP.node2);
+    GraphNode e1 = graphProvider.getGraphNode(endWP.node1);
+    GraphNode e2 = graphProvider.getGraphNode(endWP.node2);
 
     for (GraphNode n : new GraphNode[]{s1, s2, e1, e2}) {
-      nodesCache.expandNode(n);
+      graphProvider.expandNode(n);
     }
 
     GraphNode cs = new GraphNode( startWP.crossPoint.getIdFromPos() );

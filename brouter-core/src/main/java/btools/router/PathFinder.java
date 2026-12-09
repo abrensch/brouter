@@ -7,7 +7,7 @@ import btools.mapaccess.GraphLink;
 import btools.mapaccess.GraphNode;
 import btools.mapaccess.GraphNodeNamed;
 import btools.mapaccess.MatchedWaypoint;
-import btools.mapaccess.NodesCache;
+import btools.mapaccess.GraphProvider;
 import btools.mapaccess.WaypointInserter;
 import btools.mapaccess.SortedHeap;
 
@@ -23,7 +23,7 @@ final class PathFinder {
    * when that many nodes were processed (no island). If the open set is exhausted
    * before reaching the limit, a {@link RoutingIslandException} with the visited nodes is thrown.
    *
-   * @param nodesCache            the nodes cache used to load and expand nodes
+   * @param graphProvider         the graph provider used to load and expand nodes
    * @param routingContext        the routing context (profile, monitor, path factory)
    * @param guideTrack            optional track to follow strictly (detailed re-routing), or {@code null}
    * @param operationName         name of the operation, used in timeout messages
@@ -39,7 +39,7 @@ final class PathFinder {
    * @throws IllegalArgumentException if the operation timed out or was terminated by the watchdog
    * @throws RoutingIslandException   if the search was exhausted during an island check
    */
-  static OsmTrack findTrack(NodesCache nodesCache, RoutingContext routingContext, OsmTrack guideTrack,
+  static OsmTrack findTrack(GraphProvider graphProvider, RoutingContext routingContext, OsmTrack guideTrack,
                             String operationName, MatchedWaypoint startWp, MatchedWaypoint endWp,
                             OsmTrack costCuttingTrack, OsmTrack refTrack, int nodeLimit,
                             double airDistanceCostFactor, long maxRunningTime) {
@@ -54,7 +54,7 @@ final class PathFinder {
     GraphNodeNamed endPos = new GraphNodeNamed(endWp.crossPoint);
 
     // insert the start- and end-crosspoints into the graph
-    WaypointInserter inserter = new WaypointInserter(nodesCache, startWp, endWp);
+    WaypointInserter inserter = new WaypointInserter(graphProvider, startWp, endWp);
 
     SortedHeap<OsmPath> openSet = new SortedHeap<>();
     for (GraphNode n : inserter.getInsertedNodes()) {
@@ -99,7 +99,7 @@ final class PathFinder {
       }
 
       // make currentNode and all its link targets non-hollow (unloadable targets get unlinked)
-      nodesCache.expandNode(currentNode);
+      graphProvider.expandNode(currentNode);
 
       if (visitedNodes != null && !path.didEnterDestinationArea()) {
         visitedNodes.add(currentNode.getIdFromPos());

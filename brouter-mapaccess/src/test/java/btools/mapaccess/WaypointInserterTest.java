@@ -30,11 +30,11 @@ public class WaypointInserterTest
     return new GraphNode(180000000 + lon, 90000000 + lat);
   }
 
-  private NodesCache nc;
+  private GraphProvider graphProvider;
 
   /**
    * Creates a simple graph (4 nodes in a row), writes it into a segment file
-   * and opens a NodesCache on it.
+   * and opens a GraphProvider on it.
    */
   @Before
   public void setUp() throws IOException
@@ -52,7 +52,7 @@ public class WaypointInserterTest
     File segmentDir = tmpDir.newFolder("segments" );
     new GraphFile(new File(segmentDir, "E0_N0.gd5"), 180000000, 90000000).createWithNodes(
       List.of(n1, n2, n3, n4) );
-    nc = new NodesCache( segmentDir, "gd5", null );
+    graphProvider = new GraphProvider( segmentDir, "gd5", null );
   }
 
   @Test
@@ -80,7 +80,7 @@ public class WaypointInserterTest
   private void assertRoute( String in, String out ) throws IOException
   {
     int[] c = nums( in );
-    List<GraphNode> route = getRoute( nc, c[0], c[1], c[2], c[3] );
+    List<GraphNode> route = getRoute( graphProvider, c[0], c[1], c[2], c[3] );
     int[] e = nums( out );
     assertEquals( e.length / 2, route.size() );
     for ( int i = 0; i < route.size(); i++ )
@@ -95,7 +95,7 @@ public class WaypointInserterTest
       .mapToInt( Integer::parseInt ).toArray();
   }
 
-  private List<GraphNode> getRoute( NodesCache nc, int lon1, int lat1, int lon2, int lat2 ) throws IOException
+  private List<GraphNode> getRoute( GraphProvider graphProvider, int lon1, int lat1, int lon2, int lat2 ) throws IOException
   {
     // .. match a point near the start node
     MatchedWaypoint wpS = new MatchedWaypoint();
@@ -105,11 +105,11 @@ public class WaypointInserterTest
     wpE.waypoint = node( lon2, lat2 );
     wpE.name = "end";
 
-    nc.clean();
-    nc.matchWaypointsToNodes( List.of( wpS, wpE ), 1000., null );
+    graphProvider.clean();
+    graphProvider.matchWaypointsToNodes( List.of( wpS, wpE ), 1000., null );
 
     // expected route: start crosspoint, n2, n3, end crosspoint
-    return new SimpleDijkstra( nc, wpS, wpE ).getRoute();
+    return new SimpleDijkstra( graphProvider, wpS, wpE ).getRoute();
   }
 
 }

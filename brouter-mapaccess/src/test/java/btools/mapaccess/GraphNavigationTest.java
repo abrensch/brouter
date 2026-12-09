@@ -54,7 +54,7 @@ public class GraphNavigationTest {
       navigateRing( start, false, false, null ) );
 
     // now recover the ring from the file and navigate again
-    NodesCache nc = new NodesCache(segmentDir, "gd5", null);
+    GraphProvider graphProvider = new GraphProvider(segmentDir, "gd5", null);
 
     // .. match a point near the start node
     MatchedWaypoint mwp = new MatchedWaypoint();
@@ -62,23 +62,23 @@ public class GraphNavigationTest {
     mwp.name = "some point near the start";
     List<MatchedWaypoint> matchedWaypoints = new ArrayList<>();
     matchedWaypoints.add(mwp);
-    nc.matchWaypointsToNodes( matchedWaypoints, 1000., null );
+    graphProvider.matchWaypointsToNodes( matchedWaypoints, 1000., null );
     assertNotNull( "start node not matched", mwp.node1 );
 
     // the matcher only delivers position templates, not graph nodes.
-    // before turning that into a (hollow) graph node, clean the nodes cache
-    nc.clean();
-    GraphNode decodedStart = nc.getGraphNode( mwp.node1 );
+    // before turning that into a (hollow) graph node, reset the graph provider
+    graphProvider.clean();
+    GraphNode decodedStart = graphProvider.getGraphNode( mwp.node1 );
 
-    // result should be a navigable ring again (supported by the nodes cache)
-    assertEquals(nodeCount, navigateRing(decodedStart, false, false, nc).size() );
-    assertEquals(nodeCount, navigateRing(decodedStart, true, false, nc).size() );
+    // result should be a navigable ring again (supported by the graph provider)
+    assertEquals(nodeCount, navigateRing(decodedStart, false, false, graphProvider).size() );
+    assertEquals(nodeCount, navigateRing(decodedStart, true, false, graphProvider).size() );
 
     // navigate again, unlinking the links after reading
     assertEquals(  2, decodedStart.linkCount());
-    assertEquals(nodeCount, navigateRing(decodedStart, false, true, nc).size() );
+    assertEquals(nodeCount, navigateRing(decodedStart, false, true, graphProvider).size() );
     assertEquals(  1, decodedStart.linkCount());
-    assertEquals(nodeCount, navigateRing(decodedStart, true, true, nc).size() );
+    assertEquals(nodeCount, navigateRing(decodedStart, true, true, graphProvider).size() );
     assertEquals(  0, decodedStart.linkCount());
 
   }
@@ -108,15 +108,15 @@ public class GraphNavigationTest {
     return first;
   }
 
-    private List<GraphNode> navigateRing ( GraphNode start,boolean reverse, boolean burnAfterRead, NodesCache nc )
+    private List<GraphNode> navigateRing ( GraphNode start,boolean reverse, boolean burnAfterRead, GraphProvider graphProvider )
     {
       List<GraphNode> result = new ArrayList<>();
       GraphNode n = start;
       while ( result.size() < 100 )
       {
-        if ( nc != null )
+        if ( graphProvider != null )
         {
-          nc.expandNode( n );
+          graphProvider.expandNode( n );
         }
         result.add( n );
         GraphLink l = searchLink( n, reverse );

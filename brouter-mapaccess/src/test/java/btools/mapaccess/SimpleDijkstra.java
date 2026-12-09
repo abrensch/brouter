@@ -34,18 +34,17 @@ public class SimpleDijkstra
   private final List<GraphNode> route = new ArrayList<>();
 
   /**
-   * @param nodesCacheTemplate the node data provider
+   * @param graphProviderTemplate the graph data provider
    * @param startWP    the matched start waypoint
    * @param endWP      the matched end waypoint
    */
-  public SimpleDijkstra( NodesCache nodesCacheTemplate, MatchedWaypoint startWP, MatchedWaypoint endWP )
+  public SimpleDijkstra( GraphProvider graphProvider, MatchedWaypoint startWP, MatchedWaypoint endWP )
   {
-    NodesCache nodesCache = nodesCacheTemplate;
-    nodesCache.clean();
+    graphProvider.clean();
 
     SortedHeap<SimplePath> heap = new SortedHeap<>();
 
-    for ( GraphNode n : new WaypointInserter( nodesCache, startWP, endWP ).getInsertedNodes() )
+    for ( GraphNode n : new WaypointInserter( graphProvider, startWP, endWP ).getInsertedNodes() )
     {
       if ( n.hasBits( GraphNode.STARTNODE_BIT ) )
       {
@@ -74,7 +73,7 @@ public class SimpleDijkstra
         Collections.reverse( route );
         break;
       }
-      nodesCache.expandNode( n );
+      graphProvider.expandNode( n );
       for ( GraphLink l = n.firstLink; l != null; l = l.getNext( n ) )
       {
         GraphNode t = l.getTarget( n );
