@@ -9,7 +9,7 @@ import btools.mapaccess.GraphNodeNamed;
 import btools.mapaccess.MatchedWaypoint;
 import btools.mapaccess.NodesCache;
 import btools.mapaccess.WaypointInserter;
-import btools.util.SortedHeap;
+import btools.mapaccess.SortedHeap;
 
 /**
  * A single path search (Dijkstra/A*) between two matched waypoints.
@@ -65,7 +65,7 @@ final class PathFinder {
     }
 
     for (; ; ) {
-      if (routingContext.monitor.isTerminated()) {
+      if (routingContext.isTerminated()) {
         throw new IllegalArgumentException("operation killed by thread-priority-watchdog after " + (System.currentTimeMillis() - startTime) / 1000 + " seconds");
       }
 

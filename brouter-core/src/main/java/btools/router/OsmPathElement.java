@@ -1,7 +1,7 @@
 package btools.router;
 
 import btools.mapaccess.GraphNode;
-import btools.util.CheapRuler;
+import btools.mapaccess.CheapRuler;
 
 /**
  * Lightweight path used for the non-leaf elements of the open-path-set tree.

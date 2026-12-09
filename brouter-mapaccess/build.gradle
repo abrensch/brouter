@@ -3,7 +3,6 @@ plugins {
 }
 
 dependencies {
-    implementation project(':brouter-util')
 
     implementation group: 'io.github.abrensch', name: 'statcoding', version: '1.0'
 

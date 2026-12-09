@@ -47,7 +47,6 @@ distributions {
             exclude('**/brouter-map-creator*.jar')
             exclude('**/brouter-mapaccess*.jar')
             exclude('**/brouter-server*.jar')
-            exclude('**/brouter-util*.jar')
             exclude('**/brouter-server')
             exclude('**/brouter-server.bat')
             exclude('**/all.brf')
@@ -73,7 +72,6 @@ dependencies {
     implementation project(':brouter-expressions')
     implementation project(':brouter-map-creator')
     implementation project(':brouter-mapaccess')
-    implementation project(':brouter-util')
 
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20180813'

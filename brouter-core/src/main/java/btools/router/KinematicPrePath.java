@@ -5,6 +5,7 @@
  */
 package btools.router;
 
+import btools.mapaccess.CheapRuler;
 import btools.mapaccess.GraphNode;
 
 final class KinematicPrePath extends OsmPrePath {
@@ -33,7 +34,7 @@ final class KinematicPrePath extends OsmPrePath {
     // evaluate the way tags
     rc.expCtxWay.evaluate(rc.inverseDirection ^ isReverse, description);
 
-    angle = isStartpoint ? 0. : rc.anglemeter.calcAngle(lon0, lat0, lon1, lat1, lon2, lat2);
+    angle = isStartpoint ? 0. : CheapRuler.calcAngle(lon0, lat0, lon1, lat1, lon2, lat2);
     priorityclassifier = (int) rc.expCtxWay.getPriorityClassifier();
     classifiermask = (int) rc.expCtxWay.getClassifierMask();
   }

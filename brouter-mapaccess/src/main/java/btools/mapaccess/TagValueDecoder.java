@@ -1,6 +1,5 @@
 package btools.mapaccess;
 
-import btools.util.TagValueValidator;
 import btools.statcoding.huffman.HuffmanDecoder;
 
 import java.io.IOException;
@@ -11,15 +10,15 @@ import java.io.IOException;
  * Using the Huffman decoder from the statcoding lib
  * (which is a 2-pass encoder using a static tree)
  */
-public final class TagValueDecoder extends HuffmanDecoder<TagValueWrapper> {
+public final class TagValueDecoder extends HuffmanDecoder<byte[]> {
 
-  public TagValueValidator validator;
+  private final TagValueValidator validator;
 
   public TagValueDecoder( TagValueValidator validator) {
     this.validator = validator;
   }
   @Override
-  protected TagValueWrapper decodeObjectFromStream() throws IOException {
+  protected byte[] decodeObjectFromStream() throws IOException {
 
     // decode the byte array from the bitstream
     long size = bis.decodeUnsignedVarBits();
@@ -31,17 +30,7 @@ public final class TagValueDecoder extends HuffmanDecoder<TagValueWrapper> {
       res[i] = (byte) bis.decodeBits(8);
     }
 
-    // reduce it to the tags actually used
-    res = validator == null ? res : validator.reduce(res);
-
-    // check access type, unify if accessible
-    int accessType = validator == null ? 2 : validator.accessType(res);
-    if (accessType > 0) {
-      TagValueWrapper w = new TagValueWrapper();
-      w.data = validator == null ? res : validator.unify(res);
-      w.accessType = accessType;
-      return w;
-    }
-    return null;
+    // reduce, check access and unify in one step
+    return validator == null ? res : validator.validate(res);
   }
 }

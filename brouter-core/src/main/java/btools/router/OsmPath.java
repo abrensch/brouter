@@ -5,6 +5,7 @@
  */
 package btools.router;
 
+import btools.mapaccess.CheapRuler;
 import btools.mapaccess.GraphLink;
 import btools.mapaccess.GraphNode;
 import btools.mapaccess.TurnRestriction;
@@ -182,8 +183,7 @@ abstract class OsmPath {
       }
 
       // for the start point we have no angle
-      double angle = isStartpoint ? 0. : rc.anglemeter.calcAngle(lon0, lat0, lon1, lat1, lon2, lat2);
-      double cosangle = isStartpoint ? 1. : rc.anglemeter.getCosAngle();
+      double angle = isStartpoint ? 0. : CheapRuler.calcAngle(lon0, lat0, lon1, lat1, lon2, lat2);
 
       // *** elevation stuff
       double delta_h = 0.;
@@ -198,7 +198,7 @@ abstract class OsmPath {
 
       double elevation = ele2 == Short.MIN_VALUE ? 100. : ele2 / 4.;
 
-      double sectionCost = processWaySection(rc, distance, delta_h, elevation, angle, cosangle, isStartpoint, lastPriorityClassifier);
+      double sectionCost = processWaySection(rc, distance, delta_h, elevation, angle, lastPriorityClassifier);
       if ((sectionCost < 0. || costFactor > 9998. && !detailMode) || sectionCost + cost >= 2000000000.) {
         cost = -1;
         return;
@@ -240,7 +240,7 @@ abstract class OsmPath {
 
 
 
-  protected abstract double processWaySection(RoutingContext rc, double dist, double delta_h, double elevation, double angle, double cosangle, boolean isStartpoint, int lastpriorityclassifier);
+  protected abstract double processWaySection(RoutingContext rc, double dist, double delta_h, double elevation, double angle, int lastpriorityclassifier);
 
   protected abstract double processTargetNode(RoutingContext rc);
 

@@ -1,4 +1,4 @@
-package btools.util;
+package btools.mapaccess;
 
 import org.junit.Assert;
 import org.junit.Test;

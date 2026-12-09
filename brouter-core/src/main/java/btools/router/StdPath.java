@@ -5,6 +5,8 @@
  */
 package btools.router;
 
+import btools.mapaccess.CheapRuler;
+
 final class StdPath extends OsmPath {
   /**
    * The elevation-hysteresis-buffer (0-10 m)
@@ -34,7 +36,7 @@ final class StdPath extends OsmPath {
 
 
   @Override
-  protected double processWaySection(RoutingContext rc, double distance, double delta_h, double elevation, double angle, double cosangle, boolean isStartpoint, int lastpriorityclassifier) {
+  protected double processWaySection(RoutingContext rc, double distance, double delta_h, double elevation, double angle, int lastpriorityclassifier) {
     // calculate the costfactor inputs
     float turncostbase = rc.expCtxWay.getTurncost();
     float uphillcutoff = rc.expCtxWay.getUphillcutoff() * 10000;
@@ -58,7 +60,7 @@ final class StdPath extends OsmPath {
     int dist = (int) distance; // legacy arithmetics needs int
 
     // penalty for turning angle
-    int turncost = (int) ((1. - cosangle) * turncostbase + 0.2); // e.g. turncost=90 -> 90 degree = 90m penalty
+    int turncost = (int) ((1. - CheapRuler.cosinus(angle)) * turncostbase + 0.2); // e.g. turncost=90 -> 90 degree = 90m penalty
     if (message != null) {
       message.linkturncost += turncost;
       message.turnangle = (float) angle;

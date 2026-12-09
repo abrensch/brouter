@@ -17,7 +17,6 @@ import java.util.Locale;
 
 import btools.statcoding.BitInputStream;
 import btools.statcoding.BitOutputStream;
-import btools.util.LruMap;
 
 
 public abstract class BExpressionContext {

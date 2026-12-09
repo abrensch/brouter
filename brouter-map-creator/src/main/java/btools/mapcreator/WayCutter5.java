@@ -2,7 +2,6 @@ package btools.mapcreator;
 
 import btools.statcoding.BitInputStream;
 import btools.statcoding.BitOutputStream;
-import btools.util.DenseLongMap;
 
 import java.io.BufferedInputStream;
 import java.io.File;

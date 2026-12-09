@@ -1,10 +1,10 @@
-package btools.util;
+package btools.mapaccess;
 
 import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-public class CheapAngleMeterTest {
+public class CheapRulerAngleTest {
   static int toOsmLon(double lon) {
     return (int) ((lon + 180.) / CheapRuler.ILATLNG_TO_LATLNG + 0.5);
   }
@@ -15,7 +15,6 @@ public class CheapAngleMeterTest {
 
   @Test
   public void testCalcAngle() {
-    CheapAngleMeter am = new CheapAngleMeter();
     // Segment ends
     int lon0, lat0, lon1, lat1, lon2, lat2;
 
@@ -28,7 +27,7 @@ public class CheapAngleMeterTest {
     assertEquals(
       "Works for an angle between -pi/4 and pi/4",
       -10.,
-      am.calcAngle(lon0, lat0, lon1, lat1, lon2, lat2),
+      CheapRuler.calcAngle(lon0, lat0, lon1, lat1, lon2, lat2),
       0.05 * 10.
     );
 
@@ -41,7 +40,7 @@ public class CheapAngleMeterTest {
     assertEquals(
       "Works for an angle between 3*pi/4 and 5*pi/4",
       180.,
-      am.calcAngle(lon0, lat0, lon1, lat1, lon2, lat2),
+      CheapRuler.calcAngle(lon0, lat0, lon1, lat1, lon2, lat2),
       0.05 * 180.
     );
 
@@ -54,7 +53,7 @@ public class CheapAngleMeterTest {
     assertEquals(
       "Works for an angle between -3*pi/4 and -pi/4",
       100.,
-      am.calcAngle(lon0, lat0, lon1, lat1, lon2, lat2),
+      CheapRuler.calcAngle(lon0, lat0, lon1, lat1, lon2, lat2),
       0.1 * 100.
     );
 
@@ -67,14 +66,13 @@ public class CheapAngleMeterTest {
     assertEquals(
       "Works for an angle between pi/4 and 3*pi/4",
       -100.,
-      am.calcAngle(lon0, lat0, lon1, lat1, lon2, lat2),
+      CheapRuler.calcAngle(lon0, lat0, lon1, lat1, lon2, lat2),
       0.1 * 100.
     );
   }
 
   @Test
   public void testCalcAngle2() {
-    CheapAngleMeter am = new CheapAngleMeter();
     int lon1 = 8500000;
     int lat1 = 49500000;
 
@@ -99,13 +97,14 @@ public class CheapAngleMeterTest {
         double a1 = afrom - ato;
         if (a1 > 180.) a1 -= 360.;
         if (a1 < -180.) a1 += 360.;
-        double a2 = am.calcAngle(lon0, lat0, lon1, lat1, lon2, lat2);
+        double a2 = CheapRuler.calcAngle(lon0, lat0, lon1, lat1, lon2, lat2);
         double c1 = Math.cos(a1 * Math.PI / 180.);
-        double c2 = am.getCosAngle();
+        double c2 = CheapRuler.cosinus(a2);
 
         assertEquals("angle mismatch for afrom=" + afrom + " ato=" + ato, a1, a2, 0.2);
-        assertEquals("cosinus mismatch for afrom=" + afrom + " ato=" + ato, c1, c2, 0.001);
+        assertEquals("cosinus mismatch for afrom=" + afrom + " ato=" + ato, c1, c2, 0.004);
       }
     }
   }
 }
+

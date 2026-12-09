@@ -9,7 +9,6 @@ import btools.statcoding.codecs.Number2PassDecoder;
 import btools.statcoding.codecs.Number2PassEncoder;
 import btools.statcoding.huffman.HuffmanDecoder;
 import btools.statcoding.huffman.HuffmanEncoder;
-import btools.util.TagValueValidator;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -118,8 +117,7 @@ public final class GraphTile {
           }
         } else {
           isReverse = bis.decodeBit();
-          TagValueWrapper w = wayTagDecoder.decodeObject();
-          wayDescription = w == null ? null : w.data;
+          wayDescription = wayTagDecoder.decodeObject();
         }
         linksReceived[n]++;
         if (!isExternal) {
@@ -179,8 +177,7 @@ public final class GraphTile {
         }
         long featureBits = bis.decodeUnsignedVarBits(); // payload length in bits (excluding id and length)
         if ( feature == 1L ) {
-          TagValueWrapper nodeTags = nodeTagDecoder.decodeObject();
-          node.nodeDescription = nodeTags == null ? null : nodeTags.data; // TODO: unified?
+          node.nodeDescription = nodeTagDecoder.decodeObject(); // TODO: unified?
         } else if ( feature == 2L ){
           // decode TR
           TurnRestriction tr = new TurnRestriction();
@@ -259,7 +256,7 @@ public final class GraphTile {
     Number2PassEncoder extDiffEncoder = new Number2PassEncoder();
     Number2PassEncoder largeDiffEncoder = new Number2PassEncoder();
 
-    List<Integer> nodeFeatureBits = new ArrayList<>(); // store length of node features in pass1
+    List<Long> nodeFeatureBits = new ArrayList<>(); // store length of node features in pass1
 
     for (int pass = 1;; pass++) { // 2 passes: huffman-stats, final write
 
@@ -340,7 +337,7 @@ public final class GraphTile {
             bos.encodeUnsignedVarBits(pass==1 ? 0 : nodeFeatureBits.get(nodeFeatureIndex++));  // payload length
             long start = bos.getBitPosition();
             nodeTagEncoder.encodeTagValues(node.nodeDescription);
-            nodeFeatureBits.add( (int) (bos.getBitPosition() - start) );
+            nodeFeatureBits.add( bos.getBitPosition() - start );
           }
 
           // write turn restrictions
@@ -355,7 +352,7 @@ public final class GraphTile {
             bos.encodeSignedVarBits(tr.fromLat - node.iLat, 10);
             bos.encodeSignedVarBits(tr.toLon - node.iLon, 10);
             bos.encodeSignedVarBits(tr.toLat - node.iLat, 10);
-            nodeFeatureBits.add( (int) (bos.getBitPosition() - start) );
+            nodeFeatureBits.add( bos.getBitPosition() - start );
             tr = tr.next;
           }
           bos.encodeUnsignedVarBits(0L );  // node features finished

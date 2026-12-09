@@ -8,8 +8,6 @@ import java.util.Map;
 import btools.expressions.BExpressionContextWay;
 import btools.expressions.BExpressionMetaData;
 import btools.statcoding.BitInputStream;
-import btools.util.CompactLongSet;
-import btools.util.FrozenLongSet;
 
 /**
  * RelationMerger does 1 step in map processing:

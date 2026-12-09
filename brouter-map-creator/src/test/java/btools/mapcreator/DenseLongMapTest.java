@@ -1,4 +1,4 @@
-package btools.util;
+package btools.mapcreator;
 
 import org.junit.Assert;
 import org.junit.Test;

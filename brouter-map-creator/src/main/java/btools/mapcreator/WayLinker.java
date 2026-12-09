@@ -10,7 +10,6 @@ import btools.expressions.BExpressionContextWay;
 import btools.expressions.BExpressionMetaData;
 import btools.mapaccess.*;
 import btools.statcoding.BitInputStream;
-import btools.util.*;
 
 /**
  * WayLinker finally puts the pieces together to create the gd5 files. For each

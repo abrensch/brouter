@@ -3,6 +3,7 @@ package btools.mapaccess;
 import btools.statcoding.huffman.HuffmanEncoder;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 /**
  * Encoder for way-/node-descriptions
@@ -10,7 +11,31 @@ import java.io.IOException;
  * Using the Huffman encoder from the statcoding lib
  * (which is a 2-pass encoder using a static tree)
  */
-public final class TagValueEncoder extends HuffmanEncoder<TagValueWrapper> {
+public final class TagValueEncoder extends HuffmanEncoder<TagValueEncoder.TagValueWrapper> {
+
+  /**
+   * TagValueWrapper wraps a description bitmap
+   * to provide an object instance with content-based
+   * equals/hashCode as needed by the Huffman-Codec
+   */
+  public static final class TagValueWrapper {
+    final byte[] data;
+
+    TagValueWrapper(byte[] data) {
+      this.data = data;
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+      return obj instanceof TagValueWrapper w && Arrays.equals(data, w.data );
+    }
+
+    @Override
+    public int hashCode() {
+      return Arrays.hashCode(data);
+    }
+  }
+
   @Override
   protected void encodeObjectToStream(TagValueWrapper tagValues) throws IOException {
     // write byte array bit-aligned to stream, null/empty aware
@@ -24,8 +49,6 @@ public final class TagValueEncoder extends HuffmanEncoder<TagValueWrapper> {
   }
 
   public void encodeTagValues( byte[] tagValues ) throws IOException {
-    TagValueWrapper w = new TagValueWrapper();
-    w.data = tagValues;
-    encodeObject(w);
+    encodeObject(new TagValueWrapper(tagValues));
   }
 }

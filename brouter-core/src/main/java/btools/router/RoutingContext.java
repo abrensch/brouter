@@ -16,25 +16,12 @@ import btools.mapaccess.GraphLink;
 import btools.mapaccess.GraphNode;
 import btools.mapaccess.GraphNodeNamed;
 import btools.mapaccess.WaypointMatcher;
-import btools.util.CheapAngleMeter;
 
-public final class RoutingContext {
-  public void setAlternativeIdx(int idx) {
-    alternativeIdx = idx;
-  }
+public class RoutingContext {
 
-  public int getAlternativeIdx(int min, int max) {
-    return alternativeIdx < min ? min : (alternativeIdx > max ? max : alternativeIdx);
-  }
-
-  public int alternativeIdx = 0;
+  public int alternativeIdx;
   public String profileName;
   public long profileTimestamp;
-
-  /**
-   * Cancellation and logging callback of the environment (e.g. the server).
-   */
-  public RoutingMonitor monitor = RoutingMonitor.NONE;
 
   public Map<String, String> keyValues;
 
@@ -155,7 +142,6 @@ public final class RoutingContext {
   public List<GraphNodeNamed> nogopoints = null;
   public WaypointMatcher nogoMatcher;
 
-  public CheapAngleMeter anglemeter = new CheapAngleMeter();
 
   public boolean inverseDirection;
 
@@ -178,10 +164,10 @@ public final class RoutingContext {
 
 
   /**
-   * clean the nogolist (previoulsy saved by saveFullNogolist())
-   * by removing nogos with waypoints within
+   * Create a nogo matcher with all nogos except
+   * those with waypoints inside.
    *
-   * @return true if all wayoints are all in the same (full-weigth) nogo area (triggering bee-line-mode)
+   * @param waypoints the list of waypoints to consider
    */
   public void createNogoMatcher( List<GraphNode> waypoints ) {
 
@@ -225,4 +211,11 @@ public final class RoutingContext {
     return p;
   }
 
-}
+  /**
+   * Subclass and override to enable external routing termination
+   */
+  public boolean isTerminated() {
+    return false;
+  }
+
+  }

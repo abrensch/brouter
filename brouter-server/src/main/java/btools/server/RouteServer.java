@@ -25,12 +25,11 @@ import btools.router.OsmTrack;
 import btools.router.ProfileCache;
 import btools.router.RoutingContext;
 import btools.router.RoutingEngine;
-import btools.router.RoutingMonitor;
 import btools.router.RoutingParamCollector;
 import btools.server.request.RequestHandler;
 import btools.server.request.ServerHandler;
 
-public class RouteServer extends Thread implements Comparable<RouteServer>, RoutingMonitor {
+public class RouteServer extends Thread implements Comparable<RouteServer> {
   static final String HTTP_STATUS_OK = "200 OK";
   static final String HTTP_STATUS_BAD_REQUEST = "400 Bad Request";
   static final String HTTP_STATUS_FORBIDDEN = "403 Forbidden";
@@ -48,17 +47,6 @@ public class RouteServer extends Thread implements Comparable<RouteServer>, Rout
 
   public void stopRouter() {
     stopRequested = true;
-  }
-
-  @Override
-  public boolean isTerminated() {
-    return stopRequested;
-  }
-
-  @Override
-  public void logError(String message, Throwable cause) {
-    System.out.println("RouteServer: " + message + ": " + cause);
-    cause.printStackTrace();
   }
 
   private static DateFormat tsFormat = new SimpleDateFormat("dd.MM.yy HH:mm", new Locale("en", "US"));
@@ -126,11 +114,16 @@ public class RouteServer extends Thread implements Comparable<RouteServer>, Rout
         bw.flush();
         return;
       }
-      RoutingContext rc = new RoutingContext();
+      RoutingContext rc = new RoutingContext() {
+        @Override
+        public boolean isTerminated() {
+          return stopRequested;
+        }
+      };
+
       List<GraphNodeNamed> wplist = routingParamCollector.getWayPointList(params.get("lonlats"));
 
       routingParamCollector.setParams(rc, wplist, params);
-      rc.monitor = this;
 
       OsmTrack track;
       try {

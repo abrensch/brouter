@@ -20,7 +20,6 @@ import btools.expressions.BExpressionContextNode;
 import btools.expressions.BExpressionContextWay;
 import btools.expressions.BExpressionMetaData;
 import btools.statcoding.BitOutputStream;
-import btools.util.DenseLongMap;
 
 public class OsmParser {
   private long recordCnt;

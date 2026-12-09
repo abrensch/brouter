@@ -1,4 +1,4 @@
-package btools.util;
+package btools.mapaccess;
 
 /**
  * Memory efficient and lightning fast heap to get the lowest-key value of a set of key-object pairs

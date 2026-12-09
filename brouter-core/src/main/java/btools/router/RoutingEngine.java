@@ -39,12 +39,16 @@ public class RoutingEngine {
     } catch (Throwable t) {
       throw convertException( t );
     }
-    try (NodesCache nodesCache = new NodesCache(segmentDir, "gd5", routingContext.expCtxWay)) {
+    try (NodesCache nodesCache = new NodesCache(segmentDir, "gd5", routingContext.expCtxWay::validate)) {
       this.maxRunningTime = maxRunningTime;
       int nsections = waypoints.size() - 1;
       OsmTrack[] refTracks = new OsmTrack[nsections]; // used ways for alternatives
       OsmTrack[] lastTracks = new OsmTrack[nsections];
       ArrayList<String> messageList = new ArrayList<>();
+      int alternativeIdx = routingContext.alternativeIdx;;
+      if ( alternativeIdx < 0 || alternativeIdx > 3) {
+        throw new IllegalArgumentException( "alternativeIdx out of range: " + alternativeIdx );
+      }
       for (int i = 0; ; i++) {
         OsmTrack track = findTrack(nodesCache, refTracks, lastTracks);
         track.message = "track-length = " + track.distance + " filtered ascend = " + track.ascend
@@ -56,7 +60,7 @@ public class RoutingEngine {
 
         messageList.add(track.message);
         track.messageList = messageList;
-        if (i == routingContext.getAlternativeIdx(0, 3)) {
+        if (i == alternativeIdx) {
           return track;
         }
       }
@@ -71,7 +75,6 @@ public class RoutingEngine {
     if ( t instanceof RuntimeException re && re.getMessage() != null ) {
       return re;
     }
-    routingContext.monitor.logError("unexpected routing error", t);
     return new RuntimeException(t.toString(),t);
   }
 

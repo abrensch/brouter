@@ -1,7 +1,7 @@
 package btools.mapcreator;
 
 import btools.statcoding.BitInputStream;
-import btools.util.SortedHeap;
+import btools.mapaccess.SortedHeap;
 
 import java.io.BufferedInputStream;
 import java.io.File;

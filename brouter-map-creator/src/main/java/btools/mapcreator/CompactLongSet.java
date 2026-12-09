@@ -1,4 +1,4 @@
-package btools.util;
+package btools.mapcreator;
 
 /**
  * Memory efficient Set for long-keys

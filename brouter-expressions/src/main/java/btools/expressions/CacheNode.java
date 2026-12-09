@@ -2,7 +2,7 @@ package btools.expressions;
 
 import java.util.Arrays;
 
-import btools.util.LruMap.LruMapNode;
+import btools.expressions.LruMap.LruMapNode;
 
 public final class CacheNode extends LruMapNode {
   byte[] ab;

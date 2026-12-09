@@ -8,7 +8,6 @@
  */
 package btools.mapaccess;
 
-import btools.util.CheapRuler;
 
 public class GraphNode extends GraphLink {
   /**

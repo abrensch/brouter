@@ -5,8 +5,6 @@ import java.io.*;
 import btools.statcoding.BitInputStream;
 import btools.statcoding.BitInterleavedConverter;
 import btools.statcoding.BitOutputStream;
-import btools.util.CompactLongSet;
-import btools.util.FrozenLongSet;
 
 /**
  * NodeEnhancer does 3 steps in map-processing:

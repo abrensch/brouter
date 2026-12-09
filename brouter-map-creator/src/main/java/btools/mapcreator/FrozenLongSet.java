@@ -1,4 +1,4 @@
-package btools.util;
+package btools.mapcreator;
 
 /**
  * Frozen instance of Memory efficient Set

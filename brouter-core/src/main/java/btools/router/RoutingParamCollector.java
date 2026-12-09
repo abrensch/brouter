@@ -140,7 +140,7 @@ public class RoutingParamCollector {
         String value = e.getValue();
 
         if (key.equals("alternativeidx")) {
-          rctx.setAlternativeIdx(Integer.parseInt(value));
+          rctx.alternativeIdx = Integer.parseInt(value);
         } else if (key.equals("turnInstructionMode")) {
           rctx.turnInstructionMode = Integer.parseInt(value);
         } else if (key.equals("timode")) {

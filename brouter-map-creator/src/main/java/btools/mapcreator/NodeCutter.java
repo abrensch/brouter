@@ -1,7 +1,6 @@
 package btools.mapcreator;
 
 import btools.mapaccess.GraphFile;
-import btools.util.DenseLongMap;
 
 import java.io.*;
 

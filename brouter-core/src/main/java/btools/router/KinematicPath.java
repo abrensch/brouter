@@ -24,84 +24,77 @@ final class KinematicPath extends OsmPath {
 
 
   @Override
-  protected double processWaySection(RoutingContext rc, double dist, double delta_h, double elevation, double angle, double cosangle, boolean isStartpoint, int lastpriorityclassifier) {
+  protected double processWaySection(RoutingContext rc, double dist, double delta_h, double elevation, double angle, int lastpriorityclassifier) {
     KinematicModel km = (KinematicModel) rc.pm;
 
     double cost = 0.;
     double extraTime = 0.;
 
-    if (isStartpoint) {
-      // for forward direction, we start with target speed
-      if (!rc.inverseDirection) {
-        extraTime = 0.5 * (1. - cosangle) * 40.; // 40 seconds turn penalty
+    double turnspeed = 999.; // just high
+
+    if (km.turnAngleDecayTime != 0.) { // process turn-angle slowdown
+      if (angle < 0) floatingAngleLeft -= (float) angle;
+      else floatingAngleRight += (float) angle;
+      float aa = Math.max(floatingAngleLeft, floatingAngleRight);
+
+      double curveSpeed = aa > 10. ? 200. / aa : 20.;
+      double distanceTime = dist / curveSpeed;
+      double decayFactor = Math.exp(-distanceTime / km.turnAngleDecayTime);
+      floatingAngleLeft = (float) (floatingAngleLeft * decayFactor);
+      floatingAngleRight = (float) (floatingAngleRight * decayFactor);
+
+      if (curveSpeed < 20.) {
+        turnspeed = curveSpeed;
       }
-    } else {
-      double turnspeed = 999.; // just high
-
-      if (km.turnAngleDecayTime != 0.) { // process turn-angle slowdown
-        if (angle < 0) floatingAngleLeft -= (float) angle;
-        else floatingAngleRight += (float) angle;
-        float aa = Math.max(floatingAngleLeft, floatingAngleRight);
-
-        double curveSpeed = aa > 10. ? 200. / aa : 20.;
-        double distanceTime = dist / curveSpeed;
-        double decayFactor = Math.exp(-distanceTime / km.turnAngleDecayTime);
-        floatingAngleLeft = (float) (floatingAngleLeft * decayFactor);
-        floatingAngleRight = (float) (floatingAngleRight * decayFactor);
-
-        if (curveSpeed < 20.) {
-          turnspeed = curveSpeed;
-        }
-      }
-
-      { // process slowdown by crossing geometry
-        double junctionspeed = 999.; // just high
-
-        int classifiermask = (int) rc.expCtxWay.getClassifierMask();
-
-        // penalty for equal priority crossing
-        boolean hasLeftWay = false;
-        boolean hasRightWay = false;
-        boolean hasResidential = false;
-        for (OsmPrePath prePath = rc.firstPrePath; prePath != null; prePath = prePath.next) {
-          KinematicPrePath pp = (KinematicPrePath) prePath;
-
-          if (((pp.classifiermask ^ classifiermask) & 8) != 0) { // exactly one is linktype
-            continue;
-          }
-
-          if ((pp.classifiermask & 32) != 0) { // touching a residential?
-            hasResidential = true;
-          }
-
-          if (pp.priorityclassifier > priorityClassifier || pp.priorityclassifier == priorityClassifier && priorityClassifier < 20) {
-            double diff = pp.angle - angle;
-            if (diff < -40. && diff > -140.) hasLeftWay = true;
-            if (diff > 40. && diff < 140.) hasRightWay = true;
-          }
-        }
-        double residentialSpeed = 13.;
-
-        if (hasLeftWay && junctionspeed > km.leftWaySpeed) junctionspeed = km.leftWaySpeed;
-        if (hasRightWay && junctionspeed > km.rightWaySpeed) junctionspeed = km.rightWaySpeed;
-        if (hasResidential && junctionspeed > residentialSpeed) junctionspeed = residentialSpeed;
-
-        if ((lastpriorityclassifier < 20) ^ (priorityClassifier < 20)) {
-          extraTime += 10.;
-          junctionspeed = 0; // full stop for entering or leaving road network
-        }
-
-        if (lastpriorityclassifier != priorityClassifier && (classifiermask & 8) != 0) {
-          extraTime += 2.; // two seconds for entering a link-type
-        }
-        turnspeed = turnspeed > junctionspeed ? junctionspeed : turnspeed;
-
-        if (message != null) {
-          message.vnode0 = (int) (junctionspeed * 3.6 + 0.5);
-        }
-      }
-      cutEkin(km.totalweight, turnspeed); // apply turnspeed
     }
+
+    { // process slowdown by crossing geometry
+      double junctionspeed = 999.; // just high
+
+      int classifiermask = (int) rc.expCtxWay.getClassifierMask();
+
+      // penalty for equal priority crossing
+      boolean hasLeftWay = false;
+      boolean hasRightWay = false;
+      boolean hasResidential = false;
+      for (OsmPrePath prePath = rc.firstPrePath; prePath != null; prePath = prePath.next) {
+        KinematicPrePath pp = (KinematicPrePath) prePath;
+
+        if (((pp.classifiermask ^ classifiermask) & 8) != 0) { // exactly one is linktype
+          continue;
+        }
+
+        if ((pp.classifiermask & 32) != 0) { // touching a residential?
+          hasResidential = true;
+        }
+
+        if (pp.priorityclassifier > priorityClassifier || pp.priorityclassifier == priorityClassifier && priorityClassifier < 20) {
+          double diff = pp.angle - angle;
+          if (diff < -40. && diff > -140.) hasLeftWay = true;
+          if (diff > 40. && diff < 140.) hasRightWay = true;
+        }
+      }
+      double residentialSpeed = 13.;
+
+      if (hasLeftWay && junctionspeed > km.leftWaySpeed) junctionspeed = km.leftWaySpeed;
+      if (hasRightWay && junctionspeed > km.rightWaySpeed) junctionspeed = km.rightWaySpeed;
+      if (hasResidential && junctionspeed > residentialSpeed) junctionspeed = residentialSpeed;
+
+      if ((lastpriorityclassifier < 20) ^ (priorityClassifier < 20)) {
+        extraTime += 10.;
+        junctionspeed = 0; // full stop for entering or leaving road network
+      }
+
+      if (lastpriorityclassifier != priorityClassifier && (classifiermask & 8) != 0) {
+        extraTime += 2.; // two seconds for entering a link-type
+      }
+      turnspeed = turnspeed > junctionspeed ? junctionspeed : turnspeed;
+
+      if (message != null) {
+        message.vnode0 = (int) (junctionspeed * 3.6 + 0.5);
+      }
+    }
+    cutEkin(km.totalweight, turnspeed); // apply turnspeed
 
     // linear temperature correction
     double tcorr = (20. - km.outside_temp) * 0.0035;

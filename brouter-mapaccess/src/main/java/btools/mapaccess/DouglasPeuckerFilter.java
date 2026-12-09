@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import btools.util.CheapRuler;
 
 public class DouglasPeuckerFilter {
   private static double dp_sql_threshold = 0.4 * 0.4;

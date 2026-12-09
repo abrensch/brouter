@@ -6,9 +6,9 @@
 
 package btools.expressions;
 
-import btools.util.TagValueValidator;
+import java.io.IOException;
 
-public final class BExpressionContextWay extends BExpressionContext implements TagValueValidator {
+public final class BExpressionContextWay extends BExpressionContext {
   private boolean decodeForbidden = true;
 
   private static String[] buildInVariables =
@@ -87,8 +87,20 @@ public final class BExpressionContextWay extends BExpressionContext implements T
     super("way", hashSize, meta);
   }
 
-  @Override
-  public int accessType(byte[] description) {
+  /**
+   * Reduce the description to the used tag-values, check access and unify.
+   *
+   * @return the reduced and unified description, or null if not accessible
+   */
+  public byte[] validate(byte[] description) throws IOException {
+    byte[] res = reduce(description);
+    if (!isAccessible(res)) {
+      return null;
+    }
+    return unify(res);
+  }
+
+  private boolean isAccessible(byte[] description) {
     evaluate(false, description);
     float minCostFactor = getCostfactor();
     if (minCostFactor >= 9999.f) {
@@ -98,7 +110,7 @@ public final class BExpressionContextWay extends BExpressionContext implements T
         minCostFactor = reverseCostFactor;
       }
     }
-    return minCostFactor < 9999.f ? 2 : decodeForbidden ? (minCostFactor < 10000.f ? 1 : 0) : 0;
+    return minCostFactor < 9999.f || (decodeForbidden && minCostFactor < 10000.f);
   }
 
   public void setDecodeForbidden(boolean decodeForbidden) {

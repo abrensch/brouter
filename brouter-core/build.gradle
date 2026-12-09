@@ -4,7 +4,6 @@ plugins {
 
 dependencies {
     implementation project(':brouter-mapaccess')
-    implementation project(':brouter-util')
     implementation project(':brouter-expressions')
     testImplementation 'junit:junit:4.13.2'
 }

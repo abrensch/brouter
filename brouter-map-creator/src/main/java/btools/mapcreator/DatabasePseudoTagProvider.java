@@ -18,8 +18,6 @@ import java.util.Map;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
-import btools.util.CompactLongMap;
-import btools.util.FrozenLongMap;
 
 /**
  * DatabasePseudoTagProvider reads Pseudo Tags from a database and adds them

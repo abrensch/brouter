@@ -1,4 +1,4 @@
-package btools.util;
+package btools.mapcreator;
 
 import java.util.List;
 
