@@ -1,8 +1,11 @@
 package btools.mapaccess;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import btools.codec.WaypointMatcher;
 import btools.util.CheapAngleMeter;
@@ -17,6 +20,12 @@ import btools.util.CheapRuler;
  */
 public final class WaypointMatcherImpl implements WaypointMatcher {
   private static final int MAX_POINTS = 5;
+  private static final double HINT_RANGE = 250.; // m, same as NodesCache.RETRY_RANGE
+  private static final int HINT_CELL_SIZE = 1000000 / 32;
+  private static final int MAX_HINT_CELLS = 32;
+
+  private final List<int[]> hintedCells = new ArrayList<>();
+  private final Set<Long> requestedCells = new HashSet<>();
 
   private List<MatchedWaypoint> waypoints;
   private OsmNodePairSet islandPairs;
@@ -248,6 +257,46 @@ public final class WaypointMatcherImpl implements WaypointMatcher {
       }
     }
     return false;
+  }
+
+  /**
+   * A reverse link ends in the cell that is being decoded; its geometry is stored in the cell of
+   * the target node. If the straight line between the two nodes passes near a waypoint, the real
+   * way may pass even closer, so remember that cell to get it loaded (see NodesCache).
+   * The straight line itself is never used for matching.
+   */
+  @Override
+  public void reverseLink(int ilon, int ilat, int ilonTarget, int ilatTarget) {
+    if (useDynamicRange || requestedCells.size() >= MAX_HINT_CELLS) return;
+    long cellId = ((long) (ilonTarget / HINT_CELL_SIZE) << 32) | (ilatTarget / HINT_CELL_SIZE);
+    if (requestedCells.contains(cellId)) return;
+    for (MatchedWaypoint mwp : waypoints) {
+      if (distanceToSegment(mwp.waypoint, ilon, ilat, ilonTarget, ilatTarget) <= HINT_RANGE) {
+        requestedCells.add(cellId);
+        hintedCells.add(new int[]{ilonTarget, ilatTarget});
+        return;
+      }
+    }
+  }
+
+  /**
+   * @return the target nodes of reverse links whose cell should be loaded, each only once
+   */
+  List<int[]> pollHintedCells() {
+    List<int[]> result = new ArrayList<>(hintedCells);
+    hintedCells.clear();
+    return result;
+  }
+
+  private static double distanceToSegment(OsmNode wp, int lon1, int lat1, int lon2, int lat2) {
+    double[] lonlat2m = CheapRuler.getLonLatToMeterScales((lat1 + lat2) >> 1);
+    double x1 = (lon1 - wp.ilon) * lonlat2m[0];
+    double y1 = (lat1 - wp.ilat) * lonlat2m[1];
+    double dx = (lon2 - lon1) * lonlat2m[0];
+    double dy = (lat2 - lat1) * lonlat2m[1];
+    double len2 = dx * dx + dy * dy;
+    double t = len2 == 0. ? 0. : Math.max(0., Math.min(1., -(x1 * dx + y1 * dy) / len2));
+    return Math.hypot(x1 + t * dx, y1 + t * dy);
   }
 
   // check limit of list size (avoid long runs)

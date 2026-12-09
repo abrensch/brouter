@@ -19,6 +19,8 @@ import btools.expressions.BExpressionContextWay;
 public final class NodesCache {
 
   final static int RETRY_RANGE = 250;
+  final static int MAX_HINT_ROUNDS = 4;
+  final static int WIDE_RETRY_RADIUS = 5; // m, a match farther away than this gets the 3x3 cells
 
   private int MAX_DYNAMIC_CATCHES = 20; // used with RoutingEngiine MAX_DYNAMIC_RANGE = 60000m
 
@@ -300,7 +302,14 @@ public final class NodesCache {
         // A neighbour in a missing rd5 file must not fail the route, so keep the flags.
         boolean failed = first_file_access_failed;
         String name = first_file_access_name;
-        preloadBorderCells(mwp.waypoint, RETRY_RANGE);
+        if (mwp.radius > WIDE_RETRY_RADIUS && maxDistance >= 0) {
+          // The waypoint is not on the matched way. A longer way may run through this cell with its
+          // geometry stored in a cell further away, which would be found only via the reverse
+          // links of the surrounding cells (see preloadHintedCells), so load all neighbours.
+          preloadPosition(mwp.waypoint, 1000000 / 32, 2, false);
+        } else {
+          preloadBorderCells(mwp.waypoint, RETRY_RANGE);
+        }
         first_file_access_failed = failed;
         first_file_access_name = name;
       } else { // get a second chance
@@ -308,6 +317,8 @@ public final class NodesCache {
         preloadPosition(mwp.waypoint, cellsize, maxDistance < 0 ? MAX_DYNAMIC_CATCHES : 2, maxDistance < 0);
       }
     }
+
+    preloadHintedCells();
 
     if (first_file_access_failed) {
       throw new IllegalArgumentException("datafile " + first_file_access_name + " not found");
@@ -330,6 +341,28 @@ public final class NodesCache {
       }
     }
     return true;
+  }
+
+  /**
+   * Reverse links seen while decoding tell where the geometry of a way is stored (the cell of the
+   * other node). If such a link passes near a waypoint, load that cell too, so the matcher sees
+   * the real geometry. Loading may give new hints, so repeat a few times.
+   * A neighbour in a missing rd5 file must not fail the route, so keep the flags.
+   */
+  private void preloadHintedCells() {
+    if (!(waypointMatcher instanceof WaypointMatcherImpl)) return;
+    WaypointMatcherImpl matcher = (WaypointMatcherImpl) waypointMatcher;
+    boolean failed = first_file_access_failed;
+    String name = first_file_access_name;
+    for (int round = 0; round < MAX_HINT_ROUNDS; round++) {
+      List<int[]> cells = matcher.pollHintedCells();
+      if (cells.isEmpty()) break;
+      for (int[] cell : cells) {
+        loadSegmentFor(cell[0], cell[1]);
+      }
+    }
+    first_file_access_failed = failed;
+    first_file_access_name = name;
   }
 
   private void preloadBorderCells(OsmNode n, double radius) {
