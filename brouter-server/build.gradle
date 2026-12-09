@@ -24,7 +24,7 @@ def fatJar = tasks.register('fatJar', Jar) {
             exclude "META-INF/*.DSA"
             exclude "META-INF/*.RSA"
         }
-
+        with jar
     }
 
 def smallJar = tasks.register('smallJar', Jar) {
@@ -47,7 +47,7 @@ def smallJar = tasks.register('smallJar', Jar) {
             exclude "META-INF/*.DSA"
             exclude "META-INF/*.RSA"
         }
-
+        with jar
 }
 
 distZip {
