@@ -11,7 +11,7 @@
 # *** Key principles:
 # ***  - Smooth asphalt is essential; concrete is fine, cobblestone tolerable
 # ***  - Unpaved and gravel: usable for short stretches, not for long ones
-# ***    (avoid_unpaved=true excludes them, as skating.brf v1 did)
+# ***    (avoid_unpaved=true excludes them, like skating.brf)
 # ***  - Gentle downhills are free speed; steep downhills waste energy
 # ***  - Uphills are exhausting (no gears), but short climbs are acceptable
 # ***  - Sidewalks and footways are usable but not ideal (pedestrians, curbs)
@@ -25,10 +25,10 @@ assign validForBikes = true
 
 # ---User-configurable switches ----------------------------------
 assign   allow_steps              = true   # %allow_steps% | Allow steps (walk up in skates for shortcuts) | boolean
-assign   allow_ferries            = true   # %allow_ferries% | Set false to avoid ferries | boolean
+assign   allow_ferries            = true   # %allow_ferries% | Set false to disallow ferries | boolean
 assign   ignore_cycleroutes       = true   # %ignore_cycleroutes% | Set true for better elevation results | boolean
 assign   stick_to_cycleroutes     = false  # %stick_to_cycleroutes% | Set true to just follow cycle routes (needs ignore_cycleroutes=false) | boolean
-assign   avoid_unsafe             = true   # %avoid_unsafe% | Set true to avoid main roads without bike infrastructure | boolean
+assign   avoid_unsafe             = true   # %avoid_unsafe% | Set true to avoid roads without bike infrastructure (quiet streets and paths are not affected) | boolean
 assign   add_beeline              = false  # %add_beeline% | Enable beeline on distant start/end points | boolean
 
 # ---Environment preferences -------------------------------------
@@ -41,22 +41,22 @@ assign   traffic_sensitivity      = 2      # %traffic_sensitivity% | How much to
 
 # ---Surface quality ---------------------------------------------
 assign   penalize_cobblestone     = false  # %penalize_cobblestone% | Penalize cobblestone, sett and paving stones more strongly | boolean
-assign   avoid_unpaved            = false  # %avoid_unpaved% | Set true to never route on gravel, dirt, grass or other unpaved surfaces (off: short unpaved stretches allowed). Ways with no surface tag are still used | boolean
+assign   avoid_unpaved            = false  # %avoid_unpaved% | Set true to never route on gravel, dirt, grass or other unpaved surfaces (off: short unpaved stretches allowed). Ways with no surface tag are still used, except rough tracks and bridleways | boolean
 # Costfactors stay >= 1.0, so good surfaces get no bonus: bad surfaces are
 # penalized instead.
 
 # ---Momentum / inertia ------------------------------------------
 # On skates every stop destroys your momentum, and rebuilding speed is
 # costly: traffic lights, crossings, sharp turns and barriers break the flow.
-assign   consider_momentum        = true   # %consider_momentum% | Penalize stops at traffic lights, crossings, barriers | boolean
+assign   consider_momentum        = true   # %consider_momentum% | Penalize stops (traffic lights, crossings, barriers) and turns | boolean
 assign   momentum_sensitivity     = 2      # %momentum_sensitivity% | How much to penalize flow-breaking stops | [1=mild, 2=moderate, 3=strong]
 
 # ---Elevation ----------------------------------------------------
 # Costs are in flat meters (meters of flat skating that cost the same).
-# Per section, the climb or drop beyond the cutoff grade goes through a
-# 10 m buffer and only the overflow is charged: the part up to
-# downhillmaxslope % of the section length at downhillcost, the rest at
-# downhillmaxslopecost (uphill works the same way).
+# The climb or drop beyond the cutoff grade fills a 10 m buffer that
+# carries along the route, and only the overflow is charged: the part up
+# to downhillmaxslope % of the section length at downhillcost, the rest
+# at downhillmaxslopecost (uphill works the same way).
 #
 # Values, from the speeds per grade in the author's GPS recordings:
 #  - uphillcost 80: a meter climbed costs ~30 flat m of energy at any
@@ -97,26 +97,24 @@ assign downhillmaxslopecost_base =
 
 # Cutoffs: 0.8% is where the measured speed differs from flat speed by
 # more than 5%.
-assign uphillcutoff       = 0.8   # %uphillcutoff% | Uphill grades below this value (in %) are not counted (at most 0.45 at elevation sensitivity 3, 0 at 4) | number
+assign uphillcutoff       = 0.8   # %uphillcutoff% | Uphill grades below this value (in %) are not counted (elevation sensitivity 3 caps it at 0.45, 4 sets it to 0) | number
 assign downhillcutoff     = 0.8   # %downhillcutoff% | Downhill grades below this value (in %) are not counted | number
 
-# Each meter of road at the cutoff grade climbs cutoff/100 m for free,
-# worth cutoff/100 x uphillcost. Above 1 (the cost of a meter of quiet
-# street), a longer road with a gentler climb becomes cheaper, against
-# the short-steep-climbs rule above. Sensitivity 3 (0.8 x 140 = 1.12) and
-# 4 (0.8 x 220 = 1.76) are above it, so they get a lower cutoff:
-# 0.45 x 140 = 0.63 is the default's balance (0.8 x 80 = 0.64).
+# Each meter of road gets the cutoff grade of climb for free. With the
+# higher uphillcost of sensitivity 3 and 4, that free climb is worth more
+# than a meter of quiet road, so a longer, gentler climb would beat a
+# short steep one of the same height. These levels get a lower cutoff.
 assign uphillcutoff =
        if equal elevation_sensitivity 4 then 0
        else if equal elevation_sensitivity 3 then min uphillcutoff 0.45
        else uphillcutoff
 
-# Steep descents start at 5%, not at the 7% that physics and speed data
-# point to, because coarse elevation data flattens steep sections: along
-# the author's tracks, SRTM showed 40-70% of the 45 sections of 50 m that
-# are really steeper than 10% as gentler than 7%, and BRouter's own data
-# (about a 90 m grid) is coarser still. Missing a 15% descent is a safety
-# issue; overcharging a 6% one costs little.
+# Steep descents start at 5.8% (5% above the cutoff), not at the 7% that
+# physics and speed data point to, because coarse elevation data flattens
+# steep sections: along the author's tracks, SRTM showed 40-70% of the 45
+# sections of 50 m that are really steeper than 10% as gentler than 7%,
+# and BRouter's own data (about a 90 m grid) is coarser still. Missing a
+# 15% descent is a safety issue; overcharging a 6% one costs little.
 assign uphillmaxslope     = 8.0   # no effect while uphillcost equals uphillmaxslopecost
 assign downhillmaxslope   = 5.0   # %downhillmaxslope% | Downhill grade (in %, after the cutoff) above which the steep-descent cost applies | number
 
@@ -231,7 +229,7 @@ assign smoothness_penalty =
 
 # ---Surface penalty ----------------------------------------------
 # surface=paved (kind not given) is often sett in Swiss and French
-# villages, so it costs more than asphalt. Unpaved costs 3.0 per meter, or
+# villages, so it costs more than asphalt. Unpaved adds 3.0 per meter, or
 # is excluded with avoid_unpaved (steps exempt: you walk them anyway).
 assign unpaved_price = if and avoid_unpaved not highway=steps then 100000 else 3.0
 
