@@ -54,8 +54,44 @@ public class GraphNavigationTest {
       navigateRing( start, false, false, null ), 180000000, 90000000, 5, 160 );
 
     // now recover the ring from the file and navigate again
-    GraphProvider graphProvider = new GraphProvider(segmentDir, "gd5", null);
+    try (GraphProvider graphProvider = new GraphProvider(segmentDir, "gd5", null)) {
+      checkRecoveredRing(start, nodeCount, graphProvider);
+    }
+  }
 
+  @Test
+  public void serializeDeserializeRingOneDegreeFile() throws IOException
+  {
+    int nodeCount = 1000;
+    GraphNode start = createRing(nodeCount);
+
+    File segmentDir = tmpDir.newFolder("segments-gd1");
+    new GraphFile(new File(segmentDir, "E0_N0.gd1")).createWithNodes(
+      navigateRing( start, false, false, null ), 180000000, 90000000, 1, 32 );
+
+    try (GraphProvider graphProvider = new GraphProvider(segmentDir, "gd1", null)) {
+      checkRecoveredRing(start, nodeCount, graphProvider);
+    }
+  }
+
+  @Test
+  public void serializeDeserializeRingWorldFile() throws IOException
+  {
+    int nodeCount = 1000;
+    GraphNode start = createRing(nodeCount);
+
+    // one world, one file: the base is the south-west corner of the world
+    File segmentDir = tmpDir.newFolder("segments-gd360");
+    new GraphFile(new File(segmentDir, "W180_S90.gd360")).createWithNodes(
+      navigateRing( start, false, false, null ), 0, 0, 360, 360 );
+
+    try (GraphProvider graphProvider = new GraphProvider(segmentDir, "gd360", null)) {
+      checkRecoveredRing(start, nodeCount, graphProvider);
+    }
+  }
+
+  private void checkRecoveredRing(GraphNode start, int nodeCount, GraphProvider graphProvider)
+  {
     // .. match a point near the start node
     MatchedWaypoint mwp = new MatchedWaypoint();
     mwp.waypoint = new GraphNode(start.iLon, start.iLat + 500 );
@@ -112,7 +148,7 @@ public class GraphNavigationTest {
     {
       List<GraphNode> result = new ArrayList<>();
       GraphNode n = start;
-      while ( result.size() < 100 )
+      while ( result.size() < 10000 )
       {
         if ( graphProvider != null )
         {
