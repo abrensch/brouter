@@ -97,8 +97,19 @@ assign downhillmaxslopecost_base =
 
 # Cutoffs: 0.8% is where the measured speed differs from flat speed by
 # more than 5%.
-assign uphillcutoff       = 0.8   # %uphillcutoff% | Uphill grades below this value (in %) are not counted | number
+assign uphillcutoff       = 0.8   # %uphillcutoff% | Uphill grades below this value (in %) are not counted (at most 0.45 at elevation sensitivity 3, 0 at 4) | number
 assign downhillcutoff     = 0.8   # %downhillcutoff% | Downhill grades below this value (in %) are not counted | number
+
+# Each meter of road at the cutoff grade climbs cutoff/100 m for free,
+# worth cutoff/100 x uphillcost. Above 1 (the cost of a meter of quiet
+# street), a longer road with a gentler climb becomes cheaper, against
+# the short-steep-climbs rule above. Sensitivity 3 (0.8 x 140 = 1.12) and
+# 4 (0.8 x 220 = 1.76) are above it, so they get a lower cutoff:
+# 0.45 x 140 = 0.63 is the default's balance (0.8 x 80 = 0.64).
+assign uphillcutoff =
+       if equal elevation_sensitivity 4 then 0
+       else if equal elevation_sensitivity 3 then min uphillcutoff 0.45
+       else uphillcutoff
 
 # Steep descents start at 5%, not at the 7% that physics and speed data
 # point to, because coarse elevation data flattens steep sections: along
