@@ -343,10 +343,11 @@ public final class GraphTile {
          if ( !isTransferNode ) { // node features for network nodes only
           if ( node.nodeDescription != null ) {
             bos.encodeUnsignedVarBits(1L );  // node tags follow
-            bos.encodeUnsignedVarBits(pass==1 ? 0 : nodeFeatureBits.get(nodeFeatureIndex++));  // payload length
+            bos.encodeUnsignedVarBits(0);  // (dummy) payload length
             long start = bos.getBitPosition();
             nodeDescriptionEncoder.encodeDescription(node.nodeDescription);
-            nodeFeatureBits.add( bos.getBitPosition() - start );
+            // featureBits cannot be determined for 2-pass codecs...
+            nodeFeatureBits.add( 0L );
           }
 
           // write turn restrictions

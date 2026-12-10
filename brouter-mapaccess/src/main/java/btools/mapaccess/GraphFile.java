@@ -163,22 +163,35 @@ public final class GraphFile {
       readHeader(bis);
     }
     is = new RandomAccessFile(file, "r");
-    int nCaches = divisor * divisor;
-    tileIndex = new long[nCaches + 1];
-    byte[] ab = getDataFromFile(tileIndexStart, tileIndexSize, "index-data");
-    try (BitInputStream bis = new BitInputStream(ab)) {
-      AdaptiveDiffDecoder diffDecoder = new AdaptiveDiffDecoder(bis);
-      long p0 = 0L;
-      for (int i = 0; i <= nCaches; i++) {
-        p0 = tileIndex[i] = p0 + diffDecoder.decode();
+    try
+    {
+      int nCaches = divisor * divisor;
+      long[] index = new long[nCaches + 1];
+      byte[] ab = getDataFromFile( tileIndexStart, tileIndexSize, "index-data" );
+      try ( BitInputStream bis = new BitInputStream( ab ) )
+      {
+        AdaptiveDiffDecoder diffDecoder = new AdaptiveDiffDecoder( bis );
+        long p0 = 0L;
+        for ( int i = 0; i <= nCaches; i++ )
+        {
+          p0 = index[i] = p0 + diffDecoder.decode();
+        }
+      }
+      this.tileIndex = index;
+    }
+    finally {
+      if ( tileIndex == null )
+      {
+        is.close();
       }
     }
+
   }
 
   /**
    * creates a new datafile  with the given list of nodes. The nodes must be within the bounds of this GraphFile (iLonBase, iLatBase).
    * The nodes are sorted into tiles and each tile is encoded separately. The header is written first, with a placeholder
-   * for the tile index position, which is filled in (header rewritten in place) at the end of the file creation.
+   * for the tile index position, which is filled in at the end of the file creation.
    * @param nodes the list of nodes to write
    * @param iLonBase the integer longitude of the south-west corner of the file
    * @param iLatBase the integer latitude of the south-west corner of the file
@@ -259,11 +272,6 @@ public final class GraphFile {
       }
       bos.writeLong(bos.finishCRC());
       tileIndexSize = (int)((bos.getBitPosition() >> 3) - tileIndexStart);
-    }
-    // rewrite the header in place, now with the real tile index position
-    ByteArrayOutputStream baos = new ByteArrayOutputStream();
-    try (BitOutputStream hos = new BitOutputStream(baos)) {
-      writeHeader(hos);
     }
     // reopen random access to the tile index location
     try (RandomAccessFile ra = new RandomAccessFile(file, "rw")) {
@@ -354,47 +362,5 @@ public final class GraphFile {
    */
   public void close() throws IOException {
     is.close();
-  }
-
-  /**
-   * Speed test: decodes all tiles of a file, without validator and matcher.
-   * Usage: GraphFile E5_N45.rd5 [repetitions]
-   * With repetitions &gt; 1 the first runs serve as HotSpot warm-up; timing is printed per run.
-   *
-   * @param args the data file name (E5_N45.rd5 style, which defines the position) and optionally the number of repetitions
-   * @throws Exception if the file cannot be read
-   */
-  public static void main(String[] args) throws Exception {
-    File f = new File(args[0]);
-    int repetitions = args.length > 1 ? Integer.parseInt(args[1]) : 1;
-    if (repetitions < 1) {
-      throw new IllegalArgumentException("repetitions must be >= 1");
-    }
-    String name = f.getName();
-    name = name.substring(0, name.lastIndexOf('.'));
-    String[] parts = name.split("_");
-    int lonDeg = (parts[0].charAt(0) == 'W' ? -1 : 1) * Integer.parseInt(parts[0].substring(1));
-    int latDeg = (parts[1].charAt(0) == 'S' ? -1 : 1) * Integer.parseInt(parts[1].substring(1));
-    int iLonBase = (lonDeg + 180) * 1000000;
-    int iLatBase = (latDeg + 90) * 1000000;
-
-    GraphFile gf = new GraphFile(f);
-    gf.openForReading();
-    try {
-      int nTiles = gf.divisor * gf.divisor;
-      for (int rep = 1; rep <= repetitions; rep++) {
-        long t0 = System.nanoTime();
-        for (int idx = 0; idx < nTiles; idx++) {
-          int lonBase = (idx % gf.divisor) * gf.tileSize + iLonBase;
-          int latBase = (idx / gf.divisor) * gf.tileSize + iLatBase;
-          gf.decodeTileForIndex(idx, lonBase, latBase, null, null, new HashMap<>());
-        }
-        long dt = System.nanoTime() - t0;
-        System.out.println("run " + rep + "/" + repetitions + ": decoded " + nTiles + " tiles in "
-          + dt / 1000000 + " ms (" + dt / nTiles / 1000 + " us/tile)");
-      }
-    } finally {
-      gf.close();
-    }
   }
 }

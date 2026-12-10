@@ -29,6 +29,9 @@ public final class DescriptionDecoder extends HuffmanDecoder<byte[]> {
     if (size == 0L) {
       return null;
     }
+    if (size > 1000000L ) {
+      throw new RuntimeException( "unexcpected description size: " + size );
+    }
     byte[] res = new byte[(int) (size - 1L)];
     for (int i = 0; i < res.length; i++) {
       res[i] = (byte) bis.decodeBits(8);
