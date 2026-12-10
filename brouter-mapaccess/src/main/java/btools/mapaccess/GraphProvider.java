@@ -156,14 +156,19 @@ public class GraphProvider implements AutoCloseable {
    *
    * @param unmatchedWaypoints the waypoints to match
    * @param maxDistance        the maximum distance in meters between a waypoint and its match
+   * @param borderTiles        the thickness of the search border in tiles: the tile of the waypoint and
+   *                           this many tiles around it in each direction are loaded (0 = waypoint tile only)
    * @param islandNodes        ids of nodes forming islands (not reachable from the network) that
    *                           are ignored for matching, may be null
    * @throws IllegalArgumentException if a waypoint cannot be matched within the data files
    */
-  public void matchWaypointsToNodes(List<MatchedWaypoint> unmatchedWaypoints, double maxDistance, Set<Long> islandNodes) {
+  public void matchWaypointsToNodes(List<MatchedWaypoint> unmatchedWaypoints, double maxDistance, int borderTiles, Set<Long> islandNodes) {
+    if (borderTiles < 0) {
+      throw new IllegalArgumentException("invalid borderTiles: " + borderTiles);
+    }
     WaypointMatcher waypointMatcher = new WaypointMatcher(unmatchedWaypoints, maxDistance, islandNodes);
     for (MatchedWaypoint mwp : unmatchedWaypoints) {
-      preloadPosition(mwp.waypoint, waypointMatcher);
+      preloadPosition(mwp.waypoint, borderTiles, waypointMatcher);
     }
     for (MatchedWaypoint mwp : unmatchedWaypoints) {
       if (mwp.crossPoint == null) {
@@ -172,11 +177,11 @@ public class GraphProvider implements AutoCloseable {
     }
   }
 
-  private void preloadPosition(GraphNode n, WaypointMatcher waypointMatcher) {
+  private void preloadPosition(GraphNode n, int borderTiles, WaypointMatcher waypointMatcher) {
     decodeSegmentFor(n, true, waypointMatcher);
     int d = tileSize; // known from the first opened file
-    for (int idxLat = -1; idxLat <= 1; idxLat++)
-      for (int idxLon = -1; idxLon <= 1; idxLon++) {
+    for (int idxLat = -borderTiles; idxLat <= borderTiles; idxLat++)
+      for (int idxLon = -borderTiles; idxLon <= borderTiles; idxLon++) {
         GraphNode nearBy;
         try {
           nearBy = new GraphNode(n.iLon + d * idxLon, n.iLat + d * idxLat);

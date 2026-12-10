@@ -119,7 +119,7 @@ public class RoutingEngine {
         matchedWaypoints.add(mwp);
       }
       resetCache(graphProvider, false);
-      graphProvider.matchWaypointsToNodes(matchedWaypoints, routingContext.waypointCatchingRange, islandNodes);
+      graphProvider.matchWaypointsToNodes(matchedWaypoints, routingContext.waypointCatchingRange, 1, islandNodes);
 
       try {
         checkIslands(graphProvider);

@@ -98,7 +98,7 @@ public class GraphNavigationTest {
     mwp.name = "some point near the start";
     List<MatchedWaypoint> matchedWaypoints = new ArrayList<>();
     matchedWaypoints.add(mwp);
-    graphProvider.matchWaypointsToNodes( matchedWaypoints, 1000., null );
+    graphProvider.matchWaypointsToNodes( matchedWaypoints, 1000., 1, null );
     assertNotNull( "start node not matched", mwp.node1 );
 
     // the matcher only delivers position templates, not graph nodes.
