@@ -6,16 +6,16 @@
 
 Android
 
-- protection for different version numbers of lookups.dat #959
-- add language hu #971
+- protection for different version numbers of lookups.dat [#959](https://github.com/abrensch/brouter/pull/959)
+- add language hu [#971](https://github.com/abrensch/brouter/pull/971)
 
 
 Library
 
-- add support for cycle highway #988
-- add roundtrip way pooint type #960
-- avoid gaps in calculated routes #1012 #958
-- add a client for download rd5 diff files #1027
+- add support for cycle highway [#988](https://github.com/abrensch/brouter/pull/988)
+- add roundtrip way pooint type [#960](https://github.com/abrensch/brouter/pull/960)
+- avoid gaps in calculated routes [#1012](https://github.com/abrensch/brouter/pull/1012) [#958](https://github.com/abrensch/brouter/pull/958)
+- add a client for download rd5 diff files [#1027](https://github.com/abrensch/brouter/pull/1027)
 
 Lookups.dat will get version 11.3
 please [see](https://github.com/abrensch/brouter/issues?q=milestone%3A%22Lookup+Version+11.3%22)
