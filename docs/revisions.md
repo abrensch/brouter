@@ -2,7 +2,28 @@
 
 (ZIP-Archives including APK, readme + profiles)
 
-### [brouter-1.7.10.zip](../brouter_bin/brouter-1.7.10.zip) (current revision, 17.07.2026)
+### [brouter-1.7.11.zip](../brouter_bin/brouter-1.7.11.zip) (current revision, xx.xx.2026)
+
+Android
+
+- protection for different version numbers of lookups.dat #959
+- add language hu #971
+
+
+Library
+
+- add support for cycle highway #988
+- add roundtrip way pooint type #960
+- avoid gaps in calculated routes #1012 #958
+- add a client for download rd5 diff files #1027
+
+Lookups.dat will get version 11.3
+please [see](https://github.com/abrensch/brouter/issues?q=milestone%3A%22Lookup+Version+11.3%22)
+
+[Solved issues](https://github.com/abrensch/brouter/issues?q=milestone%3A%22Version+1.7.11%22)
+
+
+### [brouter-1.7.10.zip](../brouter_bin/brouter-1.7.10.zip) (17.07.2026)
 
 Android
 
