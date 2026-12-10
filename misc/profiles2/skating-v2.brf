@@ -1,0 +1,614 @@
+# *** Skating - Long Distance Profile (v2)
+# *** Originally by Downhill Wings (downhillwings.ch)
+# *** Structure based on BRouter's trekking.brf
+# ***
+# *** BRouter profile for long-distance inline/quad skating routing.
+# *** Elevation costs and cutoffs calibrated against the author's own GPS
+# *** recordings: 968 km on 6 long-distance routes in Switzerland and
+# *** France. Other values tuned on test routes and real rides.
+# *** Requires BRouter 1.7.4 or later (downhillmaxslope).
+# ***
+# *** Key principles:
+# ***  - Smooth asphalt is essential; concrete is fine, cobblestone tolerable
+# ***  - Unpaved and gravel: usable for short stretches, not for long ones
+# ***    (avoid_unpaved=true excludes them, like skating.brf)
+# ***  - Gentle downhills are free speed; steep downhills waste energy
+# ***  - Uphills are exhausting (no gears), but short climbs are acceptable
+# ***  - Sidewalks and footways are usable but not ideal (pedestrians, curbs)
+# ***  - One-way streets are irrelevant on skates (use the sidewalk)
+# ***  - Quiet roads preferred, main roads with bike infrastructure are fine
+
+---context:global   # following code refers to global config
+
+# Bike mode: power-based travel time, bike turn restrictions and voice hints
+assign validForBikes = true
+
+# ---User-configurable switches ----------------------------------
+assign   allow_steps              = true   # %allow_steps% | Allow steps (walk up in skates for shortcuts) | boolean
+assign   allow_ferries            = true   # %allow_ferries% | Set false to disallow ferries | boolean
+assign   ignore_cycleroutes       = true   # %ignore_cycleroutes% | Set true for better elevation results | boolean
+assign   stick_to_cycleroutes     = false  # %stick_to_cycleroutes% | Set true to just follow cycle routes (needs ignore_cycleroutes=false) | boolean
+assign   avoid_unsafe             = true   # %avoid_unsafe% | Set true to avoid roads without bike infrastructure (quiet streets and paths are not affected) | boolean
+assign   add_beeline              = false  # %add_beeline% | Enable beeline on distant start/end points | boolean
+
+# ---Environment preferences -------------------------------------
+assign   consider_noise           = true   # %consider_noise% | Prefer quieter routes (gentle nudge, won't cause big detours) | boolean
+assign   consider_river           = false  # %consider_river% | Activate to prefer a route along rivers, lakes, etc. | boolean
+assign   consider_forest          = false  # %consider_forest% | Activate to prefer a route in forest or parks | boolean
+assign   consider_town            = false  # %consider_town% | Activate to bypass cities / big towns as far as possible | boolean
+assign   consider_traffic         = true   # %consider_traffic% | Activate to consider traffic estimates | boolean
+assign   traffic_sensitivity      = 2      # %traffic_sensitivity% | How much to avoid traffic | [1=tolerant, 2=moderate, 3=strong, 4=avoid at all costs]
+
+# ---Surface quality ---------------------------------------------
+assign   penalize_cobblestone     = false  # %penalize_cobblestone% | Penalize cobblestone, sett and paving stones more strongly | boolean
+assign   avoid_unpaved            = false  # %avoid_unpaved% | Set true to never route on gravel, dirt, grass or other unpaved surfaces (off: short unpaved stretches allowed). Ways with no surface tag are still used, except rough tracks and bridleways | boolean
+# Costfactors stay >= 1.0, so good surfaces get no bonus: bad surfaces are
+# penalized instead.
+
+# ---Momentum / inertia ------------------------------------------
+# On skates every stop destroys your momentum, and rebuilding speed is
+# costly: traffic lights, crossings, sharp turns and barriers break the flow.
+assign   consider_momentum        = true   # %consider_momentum% | Penalize stops (traffic lights, crossings, barriers) and turns | boolean
+assign   momentum_sensitivity     = 2      # %momentum_sensitivity% | How much to penalize flow-breaking stops | [1=mild, 2=moderate, 3=strong]
+
+# ---Elevation ----------------------------------------------------
+# Costs are in flat meters (meters of flat skating that cost the same).
+# The climb or drop beyond the cutoff grade fills a 10 m buffer that
+# carries along the route, and only the overflow is charged: the part up
+# to downhillmaxslope % of the section length at downhillcost, the rest
+# at downhillmaxslopecost (uphill works the same way).
+#
+# Values, from the speeds per grade in the author's GPS recordings:
+#  - uphillcost 80: a meter climbed costs ~30 flat m of energy at any
+#    grade from 2% to 15%, but 30 and even 60 gave climbs that skaters
+#    avoid on real routes (effort, pace and flow count too).
+#  - downhillcost 3: gentle descents are free speed.
+#  - downhillmaxslopecost 80: from about -7% braking wastes as much energy
+#    per meter dropped as climbing it costs, and long steep descents mean
+#    braking fatigue and fall risk.
+# Result: short steep climbs over long gentle ones, long gentle descents
+# over short steep ones.
+assign   consider_elevation       = true   # %consider_elevation% | Set true to favor a route with few elevation meters | boolean
+assign   elevation_sensitivity    = 2      # %elevation_sensitivity% | How much to avoid hills | [1=mild, 2=moderate, 3=strong, 4=extreme]
+
+assign uphillcost_base =
+       if equal elevation_sensitivity 1 then 40
+       else if equal elevation_sensitivity 2 then 80
+       else if equal elevation_sensitivity 3 then 140
+       else 220
+
+assign uphillmaxslopecost_base =
+       if equal elevation_sensitivity 1 then 40
+       else if equal elevation_sensitivity 2 then 80
+       else if equal elevation_sensitivity 3 then 140
+       else 220
+
+assign downhillcost_base =
+       if equal elevation_sensitivity 1 then 2
+       else if equal elevation_sensitivity 2 then 3
+       else if equal elevation_sensitivity 3 then 6
+       else 10
+
+assign downhillmaxslopecost_base =
+       if equal elevation_sensitivity 1 then 40
+       else if equal elevation_sensitivity 2 then 80
+       else if equal elevation_sensitivity 3 then 130
+       else 200
+
+# Cutoffs: 0.8% is where the measured speed differs from flat speed by
+# more than 5%.
+assign uphillcutoff       = 0.8   # %uphillcutoff% | Uphill grades below this value (in %) are not counted (elevation sensitivity 3 caps it at 0.45, 4 sets it to 0) | number
+assign downhillcutoff     = 0.8   # %downhillcutoff% | Downhill grades below this value (in %) are not counted | number
+
+# Each meter of road gets the cutoff grade of climb for free. With the
+# higher uphillcost of sensitivity 3 and 4, that free climb is worth more
+# than a meter of quiet road, so a longer, gentler climb would beat a
+# short steep one of the same height. These levels get a lower cutoff.
+assign uphillcutoff =
+       if equal elevation_sensitivity 4 then 0
+       else if equal elevation_sensitivity 3 then min uphillcutoff 0.45
+       else uphillcutoff
+
+# Steep descents start at 5.8% (5% above the cutoff), not at the 7% that
+# physics and speed data point to, because coarse elevation data flattens
+# steep sections: along the author's tracks, SRTM showed 40-70% of the 45
+# sections of 50 m that are really steeper than 10% as gentler than 7%,
+# and BRouter's own data (about a 90 m grid) is coarser still. Missing a
+# 15% descent is a safety issue; overcharging a 6% one costs little.
+assign uphillmaxslope     = 8.0   # no effect while uphillcost equals uphillmaxslopecost
+assign downhillmaxslope   = 5.0   # %downhillmaxslope% | Downhill grade (in %, after the cutoff) above which the steep-descent cost applies | number
+
+assign uphillcost            = if consider_elevation then uphillcost_base else 0
+assign uphillmaxslopecost    = if consider_elevation then uphillmaxslopecost_base else 0
+assign downhillcost          = if consider_elevation then downhillcost_base else 0
+assign downhillmaxslopecost  = if consider_elevation then downhillmaxslopecost_base else 0
+
+# The elevation buffer keeps BRouter's defaults: lower values let noise in
+# the elevation data add phantom costs.
+
+# ---Kinematic params (travel time estimate only, not routing) -----
+assign totalMass  = 80     # %totalMass% | Mass (in kg) of skater + gear | number
+assign maxSpeed   = 55     # %maxSpeed% | Max speed (in km/h) | number
+assign S_C_x      = 0.4    # %S_C_x% | Drag coefficient times reference area | number
+assign C_r        = 0.012  # %C_r% | Rolling resistance coefficient | number
+assign bikerPower = 95     # %bikerPower% | Average sustained power (in W) | number
+
+# ---Turn instructions --------------------------------------------
+assign turnInstructionMode          = 1     # %turnInstructionMode% | Mode for the generated turn instructions | [0=none, 1=auto-choose, 2=locus-style, 3=osmand-style, 4=comment-style, 5=gpsies-style, 6=orux-style, 7=locus-old-style]
+assign turnInstructionCatchingRange = 40    # %turnInstructionCatchingRange% | Within this distance (in m) several turning instructions are combined into one | number
+assign turnInstructionRoundabouts   = true  # %turnInstructionRoundabouts% | Generate special turning instructions for roundabouts | boolean
+assign considerTurnRestrictions     = true  # %considerTurnRestrictions% | Set true to take turn restrictions into account | boolean
+assign correctMisplacedViaPoints    = true  # Remove out-and-back detours to via points (up to BRouter's correctMisplacedViaPointsDistance)
+
+assign processUnusedTags            = false # %processUnusedTags% | Set true to output unused tags in data tab | boolean
+
+---context:way   # following code refers to way-tags
+
+# classifier constants
+assign classifier_none  = 1
+assign classifier_ferry = 2
+
+# ---Pre-computed expressions -------------------------------------
+
+assign any_cycleroute =
+     or route_bicycle_icn=yes
+     or route_bicycle_ncn=yes
+     or route_bicycle_rcn=yes
+        route_bicycle_lcn=yes
+
+assign nodeaccessgranted =
+     if any_cycleroute then true
+     else lcn=yes
+
+assign is_ldcr =
+     if ignore_cycleroutes then false
+     else any_cycleroute
+
+assign isbike =
+     or bicycle_road=yes
+     or bicycle=yes|permissive|designated
+        lcn=yes
+
+# Separated cycle tracks and shared bus lanes are good for skating;
+# painted lanes (cycleway=lane) are not counted.
+assign hasseparatedcycleway =
+     or cycleway=track|opposite_track|share_busway
+     or cycleway:right=track|opposite_track|share_busway
+        cycleway:left=track|opposite_track|share_busway
+
+# A sidewalk lowers the price of primary and secondary roads a little.
+# Only the sidewalk= key is read, not sidewalk:both/left/right.
+assign hassidewalk = sidewalk=both|left|right|yes
+
+# ---Surface classification ---------------------------------------
+# Wood counts as paved on bridges and road decks: the one wooden bridge
+# measured rode at ~2/3 of asphalt speed. It is a covered bridge
+# (bridge=covered, which BRouter can't read), hence the road types.
+# Wooden boardwalks keep the unpaved price.
+assign iswoodbridge = and surface=wood or bridge=yes highway=residential|living_street|unclassified|tertiary|secondary|service
+assign ispaved = or surface=paved|asphalt|concrete|paving_stones|sett iswoodbridge
+assign isasphalt = surface=asphalt
+assign isconcrete = surface=concrete
+assign ispaving_stones = surface=paving_stones
+assign iscobblestone = or surface=cobblestone surface=sett
+assign isunpaved = not or surface= or ispaved surface=fine_gravel|cobblestone
+assign isfine_gravel = surface=fine_gravel
+
+# probablyGood: is the surface trustworthy for skating? Used where the
+# highway type alone says little about the surface. Any bad signal rejects
+# the way; otherwise it needs evidence: a paved surface (surface_penalty
+# prices its roughness), good smoothness, a bike tag or highway=cycleway.
+# highway=footway alone is no evidence: untagged footways are often dirt.
+assign probablyGood =
+     if smoothness=bad|very_bad|horrible|very_horrible|impassable then false
+     else if tracktype=grade3|grade4|grade5 then false
+     else if isunpaved then false
+     else if isfine_gravel then false
+     # grade2: mostly solid with some loose material (OSM wiki)
+     else if and tracktype=grade2 not or ispaved smoothness=excellent|good then false
+     else or ispaved
+          or smoothness=excellent|good
+          # A bike tag is access, not surface: on bridleways (open to bikes
+          # by law in England and Wales) and ungraded tracks it says nothing.
+          or ( and isbike not or highway=bridleway and highway=track tracktype= )
+             highway=cycleway
+
+# ---Smoothness penalty -------------------------------------------
+# For skate wheels: OSM's intermediate (fine for city bikes) is already
+# rough on skates.
+assign smoothness_penalty =
+     if smoothness=excellent then 0
+     else if smoothness=good then 0
+     else if smoothness=intermediate then 1.5
+     else if smoothness=bad then 3.0
+     else if smoothness=very_bad then 8.0
+     else if smoothness=horrible then 15.0
+     else if smoothness=very_horrible then 10000
+     else if smoothness=impassable then 10000
+     else 0
+
+# ---Surface penalty ----------------------------------------------
+# surface=paved (kind not given) is often sett in Swiss and French
+# villages, so it costs more than asphalt. Unpaved adds 3.0 per meter, or
+# is excluded with avoid_unpaved (steps exempt: you walk them anyway).
+assign unpaved_price = if and avoid_unpaved not highway=steps then 100000 else 3.0
+
+assign surface_penalty =
+     # avoid_unpaved also excludes tracks graded 3-5 whatever their surface tag
+     if and avoid_unpaved and highway=track|road|path tracktype=grade3|grade4|grade5 then 100000
+     else if isasphalt then 0
+     else if isconcrete then 0.2
+     else if ispaving_stones then ( if penalize_cobblestone then 1.5 else 0.6 )
+     else if iscobblestone then ( if penalize_cobblestone then 3.0 else 2.0 )
+     else if surface=paved then 1.0
+     else if iswoodbridge then 0.5
+     else if isfine_gravel then unpaved_price
+     else if isunpaved then unpaved_price
+     # A track graded 2-5 is unpaved by OSM definition, even without a surface tag
+     else if and surface= tracktype=grade2|grade3|grade4|grade5 then unpaved_price
+     else 0   # unknown surface: assume rideable
+
+# ---Turn cost ----------------------------------------------------
+# Direction changes cost momentum. Moderate values, as they stack with
+# node penalties at intersections.
+assign turncost_base =
+       if not consider_momentum then 30
+       else if equal momentum_sensitivity 1 then 40
+       else if equal momentum_sensitivity 2 then 60
+       else 90
+
+assign turncost = if is_ldcr then 0
+                 else if junction=roundabout then 0
+                 else turncost_base
+
+# ---Initial classifier (ferry detection) -------------------------
+assign initialclassifier =
+     if route=ferry then classifier_ferry
+     else classifier_none
+
+# Ferry boarding (~10 km flat equivalent, once per boarding): discourages
+# trivial ferry hops, allows purposeful crossings.
+assign initialcost =
+     if ( equal initialclassifier classifier_ferry ) then 10000
+     else 0
+
+# ---Access logic -------------------------------------------------
+# Unlike cycling, inline skating works on footways and sidewalks.
+assign defaultaccess =
+       if access= then not motorroad=yes
+       else if access=private|no then false
+       else true
+
+assign bikeaccess =
+       if bicycle= then
+       (
+         if bicycle_road=yes then true
+         else if vehicle= then defaultaccess
+         else not vehicle=private|no
+       )
+       else not bicycle=private|no|dismount|use_sidepath
+
+assign footaccess =
+       if bicycle=dismount then true
+       else if foot= then defaultaccess
+       else not foot=private|no|use_sidepath
+
+# Access penalty, per meter, for ways open to bikes but not pedestrians:
+# 0 on car-free ways and quiet streets (where foot=use_sidepath often just
+# means a separately mapped sidewalk), +8 on main roads, foot=private and
+# motorroads, so a parallel path wins. Otherwise: bikes allowed 0,
+# pedestrians only 2, cycle route without access 15, neither excluded.
+assign footdenied_carfree =
+       and not foot=private
+           ( or highway=cycleway|path|track|footway|bridleway|pedestrian
+                ( and foot= access=no ) )
+
+assign ismainroad = highway=trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link
+
+assign accesspenalty =
+       if ( and not footaccess bikeaccess ) then
+          ( if footdenied_carfree then 0
+            else if ( and not foot=private and not motorroad=yes not ismainroad ) then 0
+            else 8 )
+       else if bikeaccess then 0
+       else if footaccess then 2
+       else if any_cycleroute then 15
+       else 10000
+
+# ---One-way handling ---------------------------------------------
+# On skates you use the sidewalk, so one-way and roundabout direction only
+# count where there is no foot access.
+assign badoneway =
+       if reversedirection=yes then
+         if oneway:bicycle=yes then true
+         else if oneway= then junction=roundabout
+         else oneway=yes|true|1
+       else oneway=-1
+
+# One-way rules that don't apply to bikes (contraflow lanes etc.)
+assign oneway_exempt =
+       or cycleway=opposite|opposite_lane|opposite_track
+       or cycleway:left=opposite|opposite_lane|opposite_track
+       or cycleway:right=opposite|opposite_lane|opposite_track
+       or oneway:bicycle=no
+       or cycleway:left:oneway=no
+          cycleway:right:oneway=no
+
+assign onewayrestricted = and badoneway not oneway_exempt
+
+assign onewaypenalty = if and onewayrestricted not footaccess then 100 else 0
+
+# ---Traffic penalty ----------------------------------------------
+assign traffic_multiplier =
+       if equal traffic_sensitivity 1 then 0.5
+       else if equal traffic_sensitivity 2 then 1
+       else if equal traffic_sensitivity 3 then 1.8
+       else 3
+
+assign traffic_penalty_raw
+   switch consider_traffic
+      switch estimated_traffic_class=       0
+      switch estimated_traffic_class=1|2    0.1
+      switch estimated_traffic_class=3      0.2
+      switch estimated_traffic_class=4      0.35
+      switch estimated_traffic_class=5      0.6
+      switch estimated_traffic_class=6|7    1.0 1.5 0
+
+# Busy roads (estimated traffic class 4+) get 1.8x the traffic multiplier:
+# on test routes about 13% less busy-road distance for 0.4% more length.
+assign traffic_penalty = multiply traffic_penalty_raw
+      ( if estimated_traffic_class=4|5|6|7 then multiply traffic_multiplier 1.8 else traffic_multiplier )
+
+# ---Environment preferences -------------------------------------
+# Noise is a gentle tiebreaker (on by default). River, forest and town
+# preferences are off by default and pull strongly when enabled.
+
+assign noise_penalty
+   switch consider_noise
+     switch estimated_noise_class=  0
+     switch estimated_noise_class=1  0.05
+     switch estimated_noise_class=2  0.1
+     switch estimated_noise_class=3  0.2
+     switch estimated_noise_class=4  0.3
+     switch estimated_noise_class=5  0.4
+     switch estimated_noise_class=6  0.5 0.6 0
+
+assign no_river_penalty
+   switch consider_river
+     switch estimated_river_class=  2
+     switch estimated_river_class=1  1.3
+     switch estimated_river_class=2  1
+     switch estimated_river_class=3  0.7
+     switch estimated_river_class=4  0.4
+     switch estimated_river_class=5  0.1
+     switch estimated_river_class=6  0 0 0
+
+assign no_forest_penalty
+   switch consider_forest
+     switch estimated_forest_class=  1
+     switch estimated_forest_class=1  0.5
+     switch estimated_forest_class=2  0.4
+     switch estimated_forest_class=3  0.25
+     switch estimated_forest_class=4  0.15
+     switch estimated_forest_class=5  0.1
+     switch estimated_forest_class=6  0 0 0
+
+assign town_penalty
+   switch consider_town
+     switch estimated_town_class=  0
+     switch estimated_town_class=1  0.5
+     switch estimated_town_class=2  0.9
+     switch estimated_town_class=3  1.2
+     switch estimated_town_class=4  1.3
+     switch estimated_town_class=5  1.4
+     switch estimated_town_class=6  1.6 2.0 0
+
+# ---Main cost factor ---------------------------------------------
+# costfactor = highway_base (price by highway type, for some types also by
+# probablyGood) + penalties, capped at 9999. Exclusions use 100000; the cap
+# turns them into 9999, which BRouter skips for routing but still sees for
+# turn instructions (e.g. counting roundabout exits).
+assign isresidentialorliving = or highway=residential|living_street living_street=yes
+
+assign penalties =
+  add surface_penalty
+  add smoothness_penalty
+  add traffic_penalty
+  add town_penalty
+  add no_forest_penalty
+  add no_river_penalty
+  add noise_penalty
+      max onewaypenalty accesspenalty
+
+assign highway_base =
+  # Hard exclusions
+  if ( and highway= not route=ferry    ) then 100000
+  else if ( highway=motorway|motorway_link ) then 100000
+  else if ( highway=proposed               ) then 100000
+  else if ( highway=abandoned              ) then 100000
+
+  # Construction stays allowed: many such ways are passable or the tag
+  # outlived the works, and a road closed to cars can be ideal for skating.
+  else if ( highway=construction           ) then 3.0
+
+  # Steps: walkable in skates. A 10 m staircase costs a 250 m flat detour.
+  else if ( highway=steps ) then ( if allow_steps then 25 else 100000 )
+
+  # Ferry: standard BRouter price on board; boarding costs initialcost
+  else if ( route=ferry ) then ( if allow_ferries then 5.67 else 100000 )
+
+  # Long-distance cycle routes are preferred only on a probably-good surface
+  else if ( and is_ldcr probablyGood ) then 1
+
+  else
+  add ( if stick_to_cycleroutes then 0.5 else 0.05 )
+
+  # -- Highway type ratings --
+
+  # Cycleways: ideal when the surface is good
+  if      ( highway=cycleway ) then ( if probablyGood then 1.0 else 2.5 )
+
+  # Pedestrian zones
+  else if ( highway=pedestrian ) then 1.5
+
+  # Bridleways: dirt horse tracks or paved lanes, told apart by probablyGood
+  else if ( highway=bridleway ) then ( if probablyGood then 1.5 else if avoid_unpaved then 100000 else 6.0 )
+
+  # Residential / living streets: quiet, usually good
+  else if ( isresidentialorliving ) then 1.0
+
+  # Service roads vary (driveways, farm access, parking aisles)
+  else if ( highway=service ) then ( if probablyGood then 1.2 else 2.5 )
+
+  # Footways: sidewalks 1.5 for driveways, curbs and pedestrians (1.1 made
+  # other routes worse); 4.0 without surface evidence, could be dirt.
+  else if ( highway=footway ) then
+  (
+    if footway=crossing then 1.1
+    else if footway=sidewalk then 1.5
+    else if probablyGood then 1.0
+    else 4.0
+  )
+
+  # Tracks and paths: grade2 and rougher are almost always unpaved
+  else if ( highway=track|road|path ) then
+  (
+    if ( tracktype=grade1 ) then ( if probablyGood then 1.0 else 2.0 )
+    else if ( tracktype=grade2 ) then ( if probablyGood then 1.5 else 6.0 )
+    else if ( tracktype=grade3 ) then 6.0
+    else if ( tracktype=grade4 ) then 8.0
+    else if ( tracktype=grade5 ) then 10.0
+    else ( if probablyGood then 1.0 else 5.0 )
+  )
+
+  # Classified roads: a separated cycleway or bus lane makes them
+  # bike-friendly, a sidewalk helps a little
+  else add ( if ( and avoid_unsafe not or isbike hasseparatedcycleway ) then 0.5 else 0 )
+
+       if ( highway=trunk|trunk_link         ) then ( if or isbike hasseparatedcycleway then 2.0 else 100000 )
+  else if ( highway=primary|primary_link     ) then ( if or isbike hasseparatedcycleway then 1.2
+                                                       else if hassidewalk then 2.0
+                                                       else 3.0 )
+  else if ( highway=secondary|secondary_link ) then ( if or isbike hasseparatedcycleway then 1.0
+                                                       else if hassidewalk then 1.5
+                                                       else 2.0 )
+  else if ( highway=tertiary|tertiary_link   ) then ( if isbike then 1.0 else 1.1 )
+  else if ( highway=unclassified             ) then ( if isbike then 1.0 else 1.05 )
+
+  else 3.0
+
+assign costfactor = min 9999 add highway_base penalties
+
+# uphillcostfactor is not set: hill aversion comes from uphillcost.
+
+
+# ---Voice hint priorities -----------------------------------------
+assign priorityclassifier =
+
+  if      ( highway=motorway                          ) then  30
+  else if ( highway=motorway_link                     ) then  29
+  else if ( highway=trunk                             ) then  28
+  else if ( highway=trunk_link                        ) then  27
+  else if ( highway=primary                           ) then  26
+  else if ( highway=primary_link                      ) then  25
+  else if ( highway=secondary                         ) then  24
+  else if ( highway=secondary_link                    ) then  23
+  else if ( highway=tertiary                          ) then  22
+  else if ( highway=tertiary_link                     ) then  21
+  else if ( highway=unclassified                      ) then  20
+  else if ( isresidentialorliving                     ) then  6
+  else if ( highway=service                           ) then  6
+  else if ( highway=cycleway                          ) then  6
+  else if ( or bicycle=designated bicycle_road=yes    ) then  6
+  else if ( highway=track                             ) then if tracktype=grade1 then 6 else 4
+  else if ( highway=bridleway|road|path|footway       ) then  4
+  else if ( highway=steps                             ) then  2
+  else if ( highway=pedestrian                        ) then  2
+  else 0
+
+assign isbadoneway = onewayrestricted   # turn instructions: wrong-way branches are not exits
+assign isgoodoneway = if reversedirection=yes then oneway=-1
+                      else if oneway= then junction=roundabout else oneway=yes|true|1
+assign isroundabout = junction=roundabout
+assign islinktype = highway=motorway_link|trunk_link|primary_link|secondary_link|tertiary_link
+assign isgoodforcars = if greater priorityclassifier 6 then true
+                  else if ( or isresidentialorliving highway=service ) then true
+                  else if ( and highway=track tracktype=grade1 ) then true
+                  else false
+
+assign classifiermask add          isbadoneway
+                      add multiply isgoodoneway   2
+                      add multiply isroundabout   4
+                      add multiply islinktype     8
+                          multiply isgoodforcars 16
+
+assign dummyUsage = or smoothness= surface=
+
+---context:node  # following code refers to node tags
+
+assign defaultaccess =
+       if ( access= ) then true
+       else if ( access=private|no ) then false
+       else true
+
+assign bikeaccess =
+       if nodeaccessgranted=yes then true
+       else if bicycle= then
+       (
+         if vehicle= then defaultaccess
+         else not vehicle=private|no
+       )
+       else not bicycle=private|no|dismount
+
+assign footaccess =
+       if bicycle=dismount then true
+       else if foot= then defaultaccess
+       else not foot=private|no
+
+# ---Momentum penalties (node-level) ------------------------------
+# In flat meters, kept moderate because they stack with way-level traffic
+# penalties and turn costs.
+assign momentum_multiplier =
+       if not consider_momentum then 0
+       else if equal momentum_sensitivity 1 then 1
+       else if equal momentum_sensitivity 2 then 1.5
+       else 2.5
+
+# Traffic signals: full stop at red. Also crossings with their own lights
+# (crossing=traffic_signals), which a separately mapped sidewalk uses
+# instead of the road's signal node.
+assign traffic_signal_penalty =
+       if or highway=traffic_signals and highway=crossing crossing=traffic_signals then ( multiply 30 momentum_multiplier )
+       else 0
+
+# Crossings: skaters roll through faster than pedestrians, but still pay
+# attention.
+assign crossing_penalty =
+       if and highway=crossing not crossing=traffic_signals then ( multiply 10 momentum_multiplier )
+       else 0
+
+# Stop and give way: a skater scans and continues if clear.
+assign stop_penalty =
+       if highway=stop then ( multiply 10 momentum_multiplier )
+       else if highway=give_way then ( multiply 10 momentum_multiplier )
+       else 0
+
+# Barriers: mostly minor on skates (narrow body, no handlebars). Gates may
+# be closed; stiles, cattle grids and fords are real obstacles.
+assign barrier_penalty =
+       if barrier=bollard then ( multiply 5 momentum_multiplier )
+       else if barrier=cycle_barrier then ( multiply 10 momentum_multiplier )
+       else if barrier=gate|lift_gate|swing_gate then ( multiply 40 momentum_multiplier )
+       else if barrier=block|jersey_barrier then ( multiply 10 momentum_multiplier )
+       else if barrier=stile|kissing_gate|turnstile|full-height_turnstile|horse_stile then 150
+       else if barrier=cattle_grid then 300
+       else if or highway=ford ford=yes|stepping_stones then 1000
+       else 0
+
+# Total node cost
+assign initialcost =
+       if not bikeaccess then ( if footaccess then 100 else 1000000 )
+       else add traffic_signal_penalty
+            add crossing_penalty
+            add stop_penalty
+            barrier_penalty
