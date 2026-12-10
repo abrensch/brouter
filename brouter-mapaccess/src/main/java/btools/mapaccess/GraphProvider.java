@@ -1,8 +1,3 @@
-/**
- * Efficient cache or osmnodes
- *
- * @author ab
- */
 package btools.mapaccess;
 
 import java.io.File;
@@ -12,7 +7,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-
+/**
+ * Provides the routing graph from a directory of data files, decoding the tiles
+ * lazily on demand and caching the decoded nodes.
+ * <p>
+ * Instances are not thread-safe. Use {@link #close()} to release the open files.
+ *
+ * @author ab
+ */
 public class GraphProvider implements AutoCloseable {
   private final File segmentDir;
   private final String fileSuffix;
@@ -27,6 +29,13 @@ public class GraphProvider implements AutoCloseable {
 
   private final Map<String, GraphFile> fileCache = new HashMap<>(4);
 
+  /**
+   * @param segmentDir               the directory containing the data files
+   * @param fileSuffix               the file suffix (e.g. "gd5"); its trailing digits define the extent of a file in degrees
+   * @param wayDescriptionValidator  validator deciding which ways are routable and normalizing the way descriptions
+   * @throws IllegalArgumentException if no file extent can be derived from the suffix
+   * @throws RuntimeException         if the segment directory does not exist
+   */
   public GraphProvider(File segmentDir, String fileSuffix, WayDescriptionValidator wayDescriptionValidator) {
     this.segmentDir = segmentDir;
     this.fileSuffix = fileSuffix;
@@ -51,6 +60,16 @@ public class GraphProvider implements AutoCloseable {
     }
   }
 
+  /**
+   * Decodes the tile covering the given position, if not yet done.
+   *
+   * @param template        a node providing the position
+   * @param failOnNoFile    if true, a missing data file is an error, otherwise it is just reported by the return value
+   * @param waypointMatcher optional matcher fed with the geometry of the decoded tile, may be null
+   * @return true if the tile is available, false if there is no data file for the position
+   * @throws IllegalArgumentException if failOnNoFile is set and the data file does not exist
+   * @throws RuntimeException         if the data file cannot be read
+   */
   public boolean decodeSegmentFor(GraphNode template, boolean failOnNoFile, WaypointMatcher waypointMatcher  ) {
     try {
       GraphFile osmf = fileForSegment(template, failOnNoFile);
@@ -93,6 +112,7 @@ public class GraphProvider implements AutoCloseable {
    * Links to targets that cannot be loaded are detached from both ends,
    * so they do not show up in further processing.
    *
+   * @param n the node to expand
    * @throws RuntimeException if the node itself cannot be loaded
    */
   public void expandNode(GraphNode n) {
@@ -112,6 +132,13 @@ public class GraphProvider implements AutoCloseable {
   }
 
 
+  /**
+   * Gets the node for the position of the given template, creating a hollow node if it is not yet known.
+   * This maintains object identity of nodes that are not yet decoded.
+   *
+   * @param template a node providing the position
+   * @return the known node for that position, or a new hollow node
+   */
   public GraphNode getGraphNode(GraphNode template) {
     GraphNode existing = hollowNodes.get(GraphNode.idFromPos(template.iLon, template.iLat));
     if (existing != null) {
@@ -123,6 +150,16 @@ public class GraphProvider implements AutoCloseable {
     return graphNode;
   }
 
+  /**
+   * Matches the given waypoints to the nearest accessible links, loading the
+   * tiles around each waypoint. The results are stored in the {@link MatchedWaypoint}s.
+   *
+   * @param unmatchedWaypoints the waypoints to match
+   * @param maxDistance        the maximum distance in meters between a waypoint and its match
+   * @param islandNodes        ids of nodes forming islands (not reachable from the network) that
+   *                           are ignored for matching, may be null
+   * @throws IllegalArgumentException if a waypoint cannot be matched within the data files
+   */
   public void matchWaypointsToNodes(List<MatchedWaypoint> unmatchedWaypoints, double maxDistance, Set<Long> islandNodes) {
     WaypointMatcher waypointMatcher = new WaypointMatcher(unmatchedWaypoints, maxDistance, islandNodes);
     for (MatchedWaypoint mwp : unmatchedWaypoints) {
@@ -153,6 +190,10 @@ public class GraphProvider implements AutoCloseable {
   /**
    * The extent of a file in degrees, derived from the trailing digits of the suffix ("gd1" = 1, "gd5" = 5, "gd360" = 360).
    * Files are aligned to multiples of this extent (relative to -180/-90).
+   *
+   * @param suffix the file suffix
+   * @return the extent of a file in degrees
+   * @throws IllegalArgumentException if no valid extent can be derived from the suffix
    */
   static int degreesFromSuffix(String suffix) {
     int end = suffix.length();
@@ -173,6 +214,10 @@ public class GraphProvider implements AutoCloseable {
   /**
    * Name (without suffix) of the file that covers the given position (micro-degrees, shifted by 180/90 degrees).
    * Subclasses may override this, but must stay consistent with the file extent given by the suffix.
+   *
+   * @param iLon the integer longitude
+   * @param iLat the integer latitude
+   * @return the file name without suffix, e.g. "E5_N45"
    */
   protected String fileNameForPosition(int iLon, int iLat) {
     int extent = fileDegrees * 1000000;
@@ -205,6 +250,9 @@ public class GraphProvider implements AutoCloseable {
     return osmf;
   }
 
+  /**
+   * Closes all opened data files; IO errors on closing are ignored.
+   */
   @Override
   public void close() {
     for (GraphFile f : fileCache.values()) {

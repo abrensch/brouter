@@ -1,9 +1,3 @@
-/**
- * GraphFile represents a large square of a Graph, typically a 5*5 degree area.
- * The class is responsible for converting the data between:
- * - the file format (which is a compact, statistically encoded, serialized representation)
- * - the runtime-representation (a weaved graph of GraphNode's)
- */
 package btools.mapaccess;
 import java.io.*;
 import java.util.ArrayList;
@@ -19,6 +13,13 @@ import btools.statcoding.PrefixedBitOutputStream;
 import btools.statcoding.codecs.AdaptiveDiffDecoder;
 import btools.statcoding.codecs.AdaptiveDiffEncoder;
 /**
+ * GraphFile represents a large square of a Graph, typically a 5*5 degree area.
+ * The class is responsible for converting the data between:
+ * <ul>
+ * <li>the file format (which is a compact, statistically encoded, serialized representation)
+ * <li>the runtime-representation (a weaved graph of GraphNode's)
+ * </ul>
+ * <p>
  * File layout:
  * <ol>
  * <li>the header: magic word, position/size of the tile index, then a versioned block (PrefixedBitOutputStream) with geometry
@@ -63,18 +64,34 @@ public final class GraphFile {
   private long mapSnapshotTime;
   private int lookupMajorVersion;
   private int lookupMinorVersion;
+  /**
+   * @return the map snapshot time stored in the file header (reserved, not yet used)
+   */
   public long getMapSnapshotTime() {
     return mapSnapshotTime;
   }
+  /**
+   * @param mapSnapshotTime the map snapshot time to store in the header when creating a file
+   */
   public void setMapSnapshotTime(long mapSnapshotTime) {
     this.mapSnapshotTime = mapSnapshotTime;
   }
+  /**
+   * @return the major version of the lookup data stored in the file header (reserved, not yet used)
+   */
   public int getLookupMajorVersion() {
     return lookupMajorVersion;
   }
+  /**
+   * @return the minor version of the lookup data stored in the file header (reserved, not yet used)
+   */
   public int getLookupMinorVersion() {
     return lookupMinorVersion;
   }
+  /**
+   * @param major the major lookup version to store in the header when creating a file
+   * @param minor the minor lookup version to store in the header when creating a file
+   */
   public void setLookupVersion(int major, int minor) {
     this.lookupMajorVersion = major;
     this.lookupMinorVersion = minor;
@@ -112,9 +129,17 @@ public final class GraphFile {
     tileSize = tile;
   }
 
+  /**
+   * @param file the data file to read or to create
+   */
   public GraphFile(File file) {
     this.file = file;
   }
+  /**
+   * @param lon the longitude of the south-west corner in degrees (-180..179)
+   * @param lat the latitude of the south-west corner in degrees (-90..89)
+   * @return the base name of the file for that corner, e.g. "E5_N45" or "W10_S20"
+   */
   public static String getBaseName( int lon, int lat ) {
     String slon = lon < 0 ? "W" + (-lon) : "E" + lon;
     String slat = lat < 0 ? "S" + (-lat) : "N" + lat;
@@ -122,6 +147,9 @@ public final class GraphFile {
   }
   /**
    * Opens the file for reading, parses the header and the tile index
+   *
+   * @throws IOException if the file cannot be read or the header or the tile index is invalid
+   * @throws IllegalArgumentException if the file is not a BRouter data file
    */
   public void openForReading() throws IOException {
     long tileIndexStart;
@@ -152,10 +180,13 @@ public final class GraphFile {
    * The nodes are sorted into tiles and each tile is encoded separately. The header is written first, with a placeholder
    * for the tile index position, which is filled in (header rewritten in place) at the end of the file creation.
    * @param nodes the list of nodes to write
+   * @param iLonBase the integer longitude of the south-west corner of the file
+   * @param iLatBase the integer latitude of the south-west corner of the file
    * @param degrees the extent of the file in degrees (in both directions, starting at iLonBase/iLatBase)
    * @param divisor the number of tiles per axis; the tile size is extent/divisor, rounded up,
    *                so the last row/column of tiles may be smaller
    * @throws IOException if an I/O error occurs
+   * @throws IllegalArgumentException if the geometry is invalid or a node is out of the bounds of the file
    */
   public void createWithNodes(List<GraphNode> nodes, int iLonBase, int iLatBase, int degrees, int divisor) throws IOException {
     if (degrees <= 0 || degrees > 360) {
@@ -260,6 +291,16 @@ public final class GraphFile {
     }
   }
 
+  /**
+   * Decodes the tile containing the given position into the graph, unless this was already done.
+   *
+   * @param template                a node providing the position
+   * @param wayDescriptionValidator validator deciding which ways are routable, may be null for no validation
+   * @param waypointMatcher         optional matcher fed with the geometry of the tile, may be null
+   * @param hollowNodes             global map of known hollow nodes, maintaining object identity across tiles
+   * @throws IllegalArgumentException if the position is outside of this file
+   * @throws IOException              if the tile cannot be read or is corrupt
+   */
   public void checkDecodeTile(GraphNode template, WayDescriptionValidator wayDescriptionValidator, WaypointMatcher waypointMatcher, Map<Long, GraphNode> hollowNodes)
     throws Exception {
     int lonIdx = (template.iLon-iLonBase) / tileSize;
@@ -308,8 +349,9 @@ public final class GraphFile {
   }
   /**
    * Close the underlying file handle
+   *
+   * @throws IOException if closing fails
    */
-
   public void close() throws IOException {
     is.close();
   }
@@ -318,6 +360,9 @@ public final class GraphFile {
    * Speed test: decodes all tiles of a file, without validator and matcher.
    * Usage: GraphFile E5_N45.rd5 [repetitions]
    * With repetitions &gt; 1 the first runs serve as HotSpot warm-up; timing is printed per run.
+   *
+   * @param args the data file name (E5_N45.rd5 style, which defines the position) and optionally the number of repetitions
+   * @throws Exception if the file cannot be read
    */
   public static void main(String[] args) throws Exception {
     File f = new File(args[0]);

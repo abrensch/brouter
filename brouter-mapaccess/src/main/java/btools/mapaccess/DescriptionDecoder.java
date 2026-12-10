@@ -14,6 +14,10 @@ public final class DescriptionDecoder extends HuffmanDecoder<byte[]> {
 
   private final WayDescriptionValidator validator;
 
+  /**
+   * @param validator validator applied to each decoded description (reduce, check access, unify),
+   *                  or null to return the raw descriptions
+   */
   public DescriptionDecoder(WayDescriptionValidator validator) {
     this.validator = validator;
   }

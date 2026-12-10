@@ -1,20 +1,19 @@
+package btools.mapaccess;
+
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * WaypointInserter is used to insert the start- and end-nodes
  * into the graph.
- *
+ * <p>
  * Every link between the two nodes a matched waypoint is located on
- * gets it's own crosspoint node (parallel links = 2-node-loops), so
+ * gets its own crosspoint node (parallel links = 2-node-loops), so
  * a waypoint results in a list of nodes. If the crosspoint is identical
  * to one of the two nodes, no node is inserted and that node is used.
  *
  * @author ab
  */
-package btools.mapaccess;
-
-
-import java.util.ArrayList;
-import java.util.List;
-
 public class WaypointInserter {
 
   private final List<GraphNode> insertedNodes = new ArrayList<>();
@@ -68,6 +67,14 @@ public class WaypointInserter {
     }
   }
 
+  /**
+   * Inserts the given split nodes into a link, ordered by distance from n.
+   * The link must be a link of n, and the split nodes must lie on it.
+   *
+   * @param n          one of the two nodes the link connects
+   * @param link       the link to split
+   * @param splitNodes the nodes to insert (only the positions are used, the node bits are copied)
+   */
   public void insertNodesIntoLink(GraphNode n, GraphLink link, GraphNode[] splitNodes)
   {
     SortedHeap<GraphNode> sortedNodes = new SortedHeap<>();

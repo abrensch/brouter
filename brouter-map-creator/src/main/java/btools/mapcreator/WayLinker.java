@@ -307,7 +307,7 @@ public class WayLinker extends ItemCutter implements ItemListener, Runnable {
     nodesMap = null;
 
     // do Douglas Peuker elimination of too dense transfer nodes
-    DouglasPeuckerFilter.filter(nodesList);
+    DouglasPeuckerFilter.filter(nodesList, 0.4 );
 
     long turnRestrictionsTotal = 0;
     long turnRestrictionsValid = 0;

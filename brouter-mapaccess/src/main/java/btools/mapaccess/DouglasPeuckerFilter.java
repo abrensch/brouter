@@ -1,8 +1,3 @@
-/**
- * Filter to eliminate some transfer nodes (Douglas-Peucker algorithm)
- *
- * @author ab
- */
 package btools.mapaccess;
 
 import java.util.ArrayList;
@@ -10,8 +5,12 @@ import java.util.Arrays;
 import java.util.List;
 
 
-public class DouglasPeuckerFilter {
-  private static double dp_sql_threshold = 0.4 * 0.4;
+/**
+ * Filter to eliminate some transfer nodes (Douglas-Peucker algorithm)
+ *
+ * @author ab
+ */
+public final class DouglasPeuckerFilter {
 
   /**
    * A Transfer-Node has 2 links only (one forward/one reverse)
@@ -59,10 +58,16 @@ public class DouglasPeuckerFilter {
 
 
   /**
-   * look for forward transfer node chains and apply
-   * Douglas-Peucker filtering to them
+   * Looks for forward transfer node chains and applies Douglas-Peucker filtering to them.
+   * Nodes that are not needed to keep the geometry within the tolerance are
+   * removed from the graph (their two links are replaced by a single one).
+   *
+   * @param nodes           all nodes of the graph section to filter; the list itself is not modified,
+   *                        removed nodes are just unlinked from their neighbours
+   * @param toleranceMeters the maximum distance in meters a removed node may have from the simplified geometry
    */
-  public static void filter(List<GraphNode> nodes) {
+  public static void filter(List<GraphNode> nodes, double toleranceMeters) {
+    double sqThreshold = toleranceMeters * toleranceMeters;
 
     // find the transfer-nodes
     for( GraphNode n : nodes ) {
@@ -80,7 +85,7 @@ public class DouglasPeuckerFilter {
       while (l != null) {
         if ( !l.isReverse(n)) {
           if ( l.getTarget(n).hasBits(GraphNode.TRANSFERNODE_BIT) ) {
-            filter( n, l );
+            filter( n, l, sqThreshold );
           }
         }
         l = l.getNext(n);
@@ -94,7 +99,7 @@ public class DouglasPeuckerFilter {
     }
   }
 
-  private static void filter(GraphNode node, GraphLink link) {
+  private static void filter(GraphNode node, GraphLink link, double sqThreshold) {
 
     List<GraphNode> nodeList = new ArrayList<>(8);
     nodeList.add(node);
@@ -116,7 +121,7 @@ public class DouglasPeuckerFilter {
       }
     }
     if ( nodeList.size() > 2 ) {
-      filter( nodeList, 0, nodeList.size()-1 );
+      filter( nodeList, 0, nodeList.size()-1, sqThreshold );
     }
   }
 
@@ -125,8 +130,9 @@ public class DouglasPeuckerFilter {
    * @param nodes the list of nodes
    * @param first the index of the first node
    * @param last the index of the last node
+   * @param sqThreshold the squared tolerance in square meters
    */
-  private static void filter(List<GraphNode> nodes, int first, int last) {
+  private static void filter(List<GraphNode> nodes, int first, int last, double sqThreshold) {
     double maxSqDist = -1.;
     int index = -1;
     GraphNode p1 = nodes.get(first);
@@ -155,13 +161,13 @@ public class DouglasPeuckerFilter {
     }
     if (index >= 0) {
       if (index - first > 1) {
-        filter(nodes, first, index);
+        filter(nodes, first, index, sqThreshold);
       }
-      if (maxSqDist >= dp_sql_threshold) {
+      if (maxSqDist >= sqThreshold) {
         nodes.get(index).setBits(GraphNode.DP_SURVIVOR_BIT);
       }
       if (last - index > 1) {
-        filter(nodes, index, last);
+        filter(nodes, index, last, sqThreshold);
       }
     }
   }

@@ -1,17 +1,22 @@
 package btools.mapaccess;
 
+/**
+ * Cheap-Ruler Java implementation: fast approximations for distances and angles
+ * on the integer micro-degree coordinates used throughout this package.
+ * See
+ * https://blog.mapbox.com/fast-geodesic-approximations-with-cheap-ruler-106f229ad016
+ * for more details.
+ * <p>
+ * Original code for the distance part is at https://github.com/mapbox/cheap-ruler under ISC license.
+ */
 public final class CheapRuler {
-  /**
-   * Cheap-Ruler Java implementation
-   * See
-   * https://blog.mapbox.com/fast-geodesic-approximations-with-cheap-ruler-106f229ad016
-   * for more details.
-   * <p>
-   * Original code is at https://github.com/mapbox/cheap-ruler under ISC license.
-   */
+
   // Conversion constants
-  public final static double ILATLNG_TO_LATLNG = 1e-6; // From integer to degrees
+  /** Factor to convert integer micro-degrees to degrees. */
+  public final static double ILATLNG_TO_LATLNG = 1e-6;
+  /** Number of meters per kilometer. */
   public final static int KILOMETERS_TO_METERS = 1000;
+  /** Factor to convert degrees to radians. */
   public final static double DEG_TO_RAD = Math.PI / 180.;
 
   // Cosine lookup table for 0..90 degrees in steps of 0.1 degree.
@@ -85,6 +90,9 @@ public final class CheapRuler {
   /**
    * Cosine of an angle given in degrees (any value), using linear
    * interpolation in a table for 0..90 degrees, mirrored for the rest.
+   *
+   * @param angle the angle in degrees
+   * @return the (approximated) cosine of the angle
    */
   public static double cosinus(double angle) {
     double a = Math.abs(angle) % 360.;
@@ -105,7 +113,21 @@ public final class CheapRuler {
     return negate ? -c : c;
   }
 
-  /** Calculate the signed angle defined by three points. */
+  /**
+   * Calculate the signed angle defined by three points (the change of direction
+   * when travelling from point 0 via point 1 to point 2).
+   * All coordinates are integer micro-degrees, with the offsets as described for
+   * {@link #distance(int, int, int, int)}.
+   *
+   * @param lon0 integer longitude of the first point
+   * @param lat0 integer latitude of the first point
+   * @param lon1 integer longitude of the middle point
+   * @param lat1 integer latitude of the middle point
+   * @param lon2 integer longitude of the last point
+   * @param lat2 integer latitude of the last point
+   * @return the angle in degrees in the range -180..180 (positive = right turn),
+   * or 0 if two of the points coincide
+   */
   public static double calcAngle(int lon0, int lat0, int lon1, int lat1, int lon2, int lat2) {
     double[] lonlat2m = getLonLatToMeterScales(lat1);
     double lon2m = lonlat2m[0];

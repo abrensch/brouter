@@ -25,6 +25,10 @@ public final class GraphTile {
   private final int lonBase;
   private final int latBase;
 
+  /**
+   * @param lonBase the integer longitude of the south-west corner of the tile
+   * @param latBase the integer latitude of the south-west corner of the tile
+   */
   public GraphTile(int lonBase, int latBase) {
     this.lonBase = lonBase;
     this.latBase = latBase;
@@ -46,14 +50,14 @@ public final class GraphTile {
    * {@link btools.statcoding} package.
    * <p>
    * If a node is decoded that pre-exists as a hollow node in {@code hollowNodes},
-   * it is removed from hollow noded and has it's hollow bit cleared.
+     * it is removed from the hollow nodes and has its hollow bit cleared.
    *
    * @param buffer          the serialized tile data
    * @param wayDescriptionValidator validator deciding which ways are routable
    * @param waypointMatcher optional matcher called for each woven link, may be null
    * @param hollowNodes     global map of known hollow nodes, maintaining object identity across tiles
    * @return the number of bytes consumed from the buffer
-   * @throws IOException      if shit happens
+   * @throws IOException if the data cannot be decoded
    */
   public int decodeTile(byte[] buffer, WayDescriptionValidator wayDescriptionValidator, WaypointMatcher waypointMatcher, Map<Long, GraphNode> hollowNodes) throws IOException {
 
@@ -62,17 +66,17 @@ public final class GraphTile {
     DescriptionDecoder nodeDescriptionDecoder = new DescriptionDecoder(null);
     HuffmanDecoder<Integer> indexDeltaDecoder1 = new HuffmanDecoder<>() {
       protected Integer decodeObjectFromStream() throws IOException {
-        return (int)bis.decodeBits(3); // 0=no more link 1=big delta 2..30 = delta+16
+        return (int)bis.decodeBits(3); // 0=external link, 1..6 = index delta, 7 = big delta follows
       }
     };
     HuffmanDecoder<Integer> indexDeltaDecoder2 = new HuffmanDecoder<>() {
       protected Integer decodeObjectFromStream() throws IOException {
-        return (int)bis.decodeBits(3); // 0=no more link 1=big delta 2..30 = delta+16
+        return (int)bis.decodeBits(3); // 0=external link, 1..6 = index delta, 7 = big delta follows
       }
     };
     HuffmanDecoder<Integer> linkCountDecoder  = new HuffmanDecoder<>() {
       protected Integer decodeObjectFromStream() throws IOException {
-        return (int)bis.decodeUnsignedVarBits(2); // 0=no more link 1=big delta 2..30 = delta+16
+        return (int)bis.decodeUnsignedVarBits(2); // number of links, 0 = transfer node
       }
     };
     Number2PassDecoder extDiffDecoder = new Number2PassDecoder();
@@ -221,6 +225,11 @@ public final class GraphTile {
    * Encodes the given nodes into the given stream (2 passes: the first one
    * only gathers statistics and writes to a null stream).
    * The stream is not closed or re-aligned.
+   *
+   * @param nodes the nodes of the tile; all must lie within the tile
+   * @param out   the stream to write to
+   * @throws IOException if writing fails
+   * @throws IllegalStateException if two nodes have the same position
    */
   public void encodeTile(List<GraphNode> nodes, BitOutputStream out) throws IOException {
     SortedMap<Long,GraphNode> sortedNodes = sortNodes(nodes);
@@ -240,12 +249,12 @@ public final class GraphTile {
     DescriptionEncoder nodeDescriptionEncoder = new DescriptionEncoder();
     HuffmanEncoder<Integer> indexDeltaEncoder1  = new HuffmanEncoder<>() {
       protected void encodeObjectToStream(Integer i) throws IOException {
-        bos.encodeBits(3,i); // 0=extern, 1..31 = delta, 32=big Delta
+        bos.encodeBits(3,i); // 0=external link, 1..6 = index delta, 7 = big delta follows
       }
     };
     HuffmanEncoder<Integer> indexDeltaEncoder2  = new HuffmanEncoder<>() {
       protected void encodeObjectToStream(Integer i) throws IOException {
-        bos.encodeBits(3,i); // 0=extern, 1..31 = delta, 32=big Delta
+        bos.encodeBits(3,i); // 0=external link, 1..6 = index delta, 7 = big delta follows
       }
     };
     HuffmanEncoder<Integer> linkCountEncoder  = new HuffmanEncoder<>() {

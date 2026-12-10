@@ -48,6 +48,12 @@ public final class DescriptionEncoder extends HuffmanEncoder<DescriptionEncoder.
     }
   }
 
+  /**
+   * Encodes a description (null allowed) as an object of the Huffman alphabet.
+   *
+   * @param description the description bytes, or null
+   * @throws IOException if writing to the underlying stream fails
+   */
   public void encodeDescription(byte[] description) throws IOException {
     encodeObject(new DescriptionWrapper(description));
   }

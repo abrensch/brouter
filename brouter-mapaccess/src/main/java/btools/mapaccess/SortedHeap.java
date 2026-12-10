@@ -11,12 +11,15 @@ public final class SortedHeap<V> {
   private SortedBin second;
   private SortedBin firstNonEmpty;
 
+  /** Creates an empty heap. */
   public SortedHeap() {
     clear();
   }
 
   /**
-   * @return the lowest key value, or null if none
+   * Removes and returns the value with the lowest key.
+   *
+   * @return the value with the lowest key, or null if the heap is empty
    */
   public V popLowestKeyValue() {
     if (firstNonEmpty == null) {
@@ -174,6 +177,7 @@ public final class SortedHeap<V> {
     firstNonEmpty = tbin;
   }
 
+  /** Removes all entries. */
   public void clear() {
     size = 0;
     first = new SortedBin(4, this);
@@ -181,6 +185,9 @@ public final class SortedHeap<V> {
     firstNonEmpty = null;
   }
 
+  /**
+   * @return the number of entries currently in the heap
+   */
   public int getSize() {
     return size;
   }

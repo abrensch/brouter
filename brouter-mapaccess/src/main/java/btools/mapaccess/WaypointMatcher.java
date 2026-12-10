@@ -22,6 +22,10 @@ public final class WaypointMatcher {
   /**
    * Matching mode: the best match for each waypoint is searched and stored
    * in the {@link MatchedWaypoint}, using maxDistance as initial radius.
+   *
+   * @param waypoints   the waypoints to match
+   * @param maxDistance the maximum distance in meters between a waypoint and its match
+   * @param islandNodes ids of nodes forming islands, segments between them are ignored; may be null
    */
   public WaypointMatcher(List<MatchedWaypoint> waypoints, double maxDistance, Set<Long> islandNodes) {
     this.waypoints = waypoints;
@@ -34,6 +38,8 @@ public final class WaypointMatcher {
 
   /**
    * Check mode (e.g. nogos): each {@link GraphNodeNamed} is checked with its own radius.
+   *
+   * @param nogos the nogo points to check against
    */
   public WaypointMatcher(List<GraphNodeNamed> nogos) {
     this.waypoints = new ArrayList<>();
@@ -48,7 +54,7 @@ public final class WaypointMatcher {
   }
 
   /**
-   * Matching mode: checks the segment start→target against all waypoints and,
+   * Matching mode: checks the segment start-&gt;target against all waypoints and,
    * on a better match, updates the corresponding {@link MatchedWaypoint}.
    * Segments that are part of an island are ignored.
    * <p>

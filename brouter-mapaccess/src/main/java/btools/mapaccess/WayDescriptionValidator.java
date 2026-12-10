@@ -13,6 +13,7 @@ public interface WayDescriptionValidator {
    *
    * @param description the raw way description
    * @return the reduced and unified description, or null if the way is not accessible
+   * @throws IOException if the description cannot be processed
    */
   byte[] validate(byte[] description) throws IOException;
 }
