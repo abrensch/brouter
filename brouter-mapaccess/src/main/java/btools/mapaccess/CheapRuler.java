@@ -8,9 +8,6 @@ public final class CheapRuler {
    * for more details.
    * <p>
    * Original code is at https://github.com/mapbox/cheap-ruler under ISC license.
-   * <p>
-   * This is implemented as a Singleton to have a unique cache for the cosine
-   * values across all the code.
    */
   // Conversion constants
   public final static double ILATLNG_TO_LATLNG = 1e-6; // From integer to degrees
@@ -55,8 +52,9 @@ public final class CheapRuler {
   }
 
   /**
-   * Calculate the degree-&gt;meter scale for given latitude
+   * Calculate the integer-microdegree-&gt;meter scales for given integer latitude
    *
+   * @param ilat integer latitude, this is (latitude + 90) * 1e6
    * @return [lon-&gt;meter,lat-&gt;meter]
    */
   public static double[] getLonLatToMeterScales(int ilat) {

@@ -282,17 +282,17 @@ public final class GraphTile {
         // check classify as transfer node
         boolean isTransferNode = false;
         if (node.nodeDescription == null && node.firstRestriction == null && node.linkCount() == 2) {
-            GraphLink l1 = node.firstLink;
-            GraphLink l2 = l1.getNext(node);
-            if (Arrays.equals(l1.wayDescription, l2.wayDescription)) {
-              if (l1.isReverse(node) != l2.isReverse(node)) {
-                Integer idx1 = idMap.get(l1.getTarget(node).getIdFromPos());
-                Integer idx2 = idMap.get(l2.getTarget(node).getIdFromPos());
-                if (idx1 != null && idx2 != null) {
-                  isTransferNode = true;
-                }
+          GraphLink l1 = node.firstLink;
+          GraphLink l2 = l1.getNext(node);
+          if (Arrays.equals(l1.wayDescription, l2.wayDescription)) {
+            if (l1.isReverse(node) != l2.isReverse(node)) {
+              Integer idx1 = idMap.get(l1.getTarget(node).getIdFromPos());
+              Integer idx2 = idMap.get(l2.getTarget(node).getIdFromPos());
+              if (idx1 != null && idx2 != null) {
+                isTransferNode = true;
               }
             }
+          }
         }
         linkCountEncoder.encodeObject( isTransferNode ? 0  : node.linkCount() );
         for (GraphLink link = node.firstLink; link != null; link = link.getNext(node)) { // loop over links

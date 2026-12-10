@@ -50,8 +50,8 @@ public class WaypointInserterTest
 
     // write the nodes into a file
     File segmentDir = tmpDir.newFolder("segments" );
-    new GraphFile(new File(segmentDir, "E0_N0.gd5"), 180000000, 90000000).createWithNodes(
-      List.of(n1, n2, n3, n4) );
+    new GraphFile(new File(segmentDir, "E0_N0.gd5")).createWithNodes(
+      List.of(n1, n2, n3, n4), 180000000, 90000000, 5, 160 );
     graphProvider = new GraphProvider( segmentDir, "gd5", null );
   }
 

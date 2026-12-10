@@ -22,7 +22,7 @@ import btools.statcoding.codecs.AdaptiveDiffEncoder;
  * File layout:
  * <ol>
  * <li>the header: magic word, position/size of the tile index, then a versioned block (PrefixedBitOutputStream) with geometry
- * (iLonBase, iLatBase, divisor, cellSize), map-snapshot-time, lookup major/minor version)
+ * (iLonBase, iLatBase, divisor, tileSize), map-snapshot-time, lookup major/minor version)
  * Fields may be appended to the versioned block in later minor versions.
  * <li>the tiles, each followed by a CRC</li>
  * <li>the tile index, followed by a CRC</li>
@@ -35,11 +35,30 @@ public final class GraphFile {
   private final File file;
   private RandomAccessFile is;
   private long[] tileIndex;
-  private final BitSet tileDecoded = new BitSet(160*160); // (just the initial size)
-  private final int iLonBase;
-  private final int iLatBase;
-  private int divisor = 160;
-  private int cellSize = 5000000 / divisor;
+  private final BitSet tileDecoded = new BitSet();
+  private int iLonBase;
+  private int iLatBase;
+  private int divisor;
+  private int tileSize;
+
+  /** upper bound for the tiles per axis (the tile index has divisor^2 entries) */
+  public static final int MAX_DIVISOR = 4096;
+  /** upper bound for the tile size: tile-local coordinates are interleaved into a positive 63-bit long,
+   * so 2^30 is safely within range. The former 16-bit limit does not apply anymore. */
+  public static final int MAX_TILE_SIZE = 1 << 30;
+
+  /**
+   * @return the tile size in micro-degrees (edge tiles may be smaller if the file extent is not a multiple)
+   */
+  public int getTileSize() {
+    return tileSize;
+  }
+
+  static void validateGeometry(int divisor, int tileSize) {
+    if (divisor <= 0 || divisor > MAX_DIVISOR || tileSize <= 0 || tileSize > MAX_TILE_SIZE) {
+      throw new IllegalArgumentException("invalid tile geometry: divisor=" + divisor + " tileSize=" + tileSize);
+    }
+  }
   // header placeholders, not yet used
   private long mapSnapshotTime;
   private int lookupMajorVersion;
@@ -65,7 +84,7 @@ public final class GraphFile {
       pos.writeInt(iLonBase);
       pos.writeInt(iLatBase);
       pos.writeInt(divisor);
-      pos.writeInt(cellSize);
+      pos.writeInt(tileSize);
       pos.writeLong(mapSnapshotTime);
       pos.writeInt(lookupMajorVersion);
       pos.writeInt(lookupMinorVersion);
@@ -77,26 +96,24 @@ public final class GraphFile {
   private void readHeader(BitInputStream bis) throws IOException {
     // throws if the major version is newer than we know
     PrefixedBitInputStream pis = new PrefixedBitInputStream(bis, HEADER_MAJOR_VERSION);
-    int lonBase = pis.readInt();
-    int latBase = pis.readInt();
+    iLonBase = pis.readInt();
+    iLatBase = pis.readInt();
     int div = pis.readInt();
-    int cell = pis.readInt();
+    int tile = pis.readInt();
     mapSnapshotTime = pis.readLong();
     lookupMajorVersion = pis.readInt();
     lookupMinorVersion = pis.readInt();
-    if (lonBase != iLonBase || latBase != iLatBase) {
-      throw new IOException("geometry mismatch in " + file + ": " + lonBase + "/" + latBase
-        + " expected " + iLonBase + "/" + iLatBase);
-    }
-    if (div <= 0 || div > 4096 || cell <= 0) {
-      throw new IOException("invalid tile geometry in " + file + ": divisor=" + div + " cellSize=" + cell);
+    try {
+      validateGeometry(div, tile);
+    } catch (IllegalArgumentException e) {
+      throw new IOException(e.getMessage() + " in " + file, e);
     }
     divisor = div;
-    cellSize = cell;
-  }  public GraphFile(File file, int iLonBase, int iLatBase) {
+    tileSize = tile;
+  }
+
+  public GraphFile(File file) {
     this.file = file;
-    this.iLonBase = iLonBase;
-    this.iLatBase = iLatBase;
   }
   public static String getBaseName( int lon, int lat ) {
     String slon = lon < 0 ? "W" + (-lon) : "E" + lon;
@@ -135,9 +152,25 @@ public final class GraphFile {
    * The nodes are sorted into tiles and each tile is encoded separately. The header is written first, with a placeholder
    * for the tile index position, which is filled in (header rewritten in place) at the end of the file creation.
    * @param nodes the list of nodes to write
+   * @param degrees the extent of the file in degrees (in both directions, starting at iLonBase/iLatBase)
+   * @param divisor the number of tiles per axis; the tile size is extent/divisor, rounded up,
+   *                so the last row/column of tiles may be smaller
    * @throws IOException if an I/O error occurs
    */
-  public void createWithNodes(List<GraphNode> nodes) throws IOException {
+  public void createWithNodes(List<GraphNode> nodes, int iLonBase, int iLatBase, int degrees, int divisor) throws IOException {
+    if (degrees <= 0 || degrees > 360) {
+      throw new IllegalArgumentException("invalid degrees: " + degrees);
+    }
+    int extent = degrees * 1000000;
+    if (divisor <= 0) {
+      throw new IllegalArgumentException("invalid divisor: " + divisor);
+    }
+    int tile = (int) Math.min(Integer.MAX_VALUE, ((long) extent + divisor - 1) / divisor);
+    validateGeometry(divisor, tile);
+    this.iLonBase = iLonBase;
+    this.iLatBase = iLatBase;
+    this.divisor = divisor;
+    this.tileSize = tile;
     int nTiles = divisor * divisor;
     // sort the nodes in sub-lists for the tiles...
     List<ArrayList<GraphNode>> subs = new ArrayList<>(nTiles);
@@ -145,11 +178,11 @@ public final class GraphFile {
       subs.add(null);
     }
     for (GraphNode n : nodes) {
-      if ( n.iLon < iLonBase || n.iLon >= iLonBase + 5000000 || n.iLat < iLatBase ||  n.iLat >= iLatBase + 5000000 ) {
+      if ( n.iLon < iLonBase || n.iLon >= iLonBase + extent || n.iLat < iLatBase ||  n.iLat >= iLatBase + extent ) {
         throw new IllegalArgumentException("node " + n + " is out of bounds for this GraphFile");
       }
-      int subLonIdx = (n.iLon - iLonBase) / cellSize;
-      int subLatIdx = (n.iLat - iLatBase) / cellSize;
+      int subLonIdx = (n.iLon - iLonBase) / tileSize;
+      int subLatIdx = (n.iLat - iLatBase) / tileSize;
       int si = subLatIdx * divisor + subLonIdx;
       if ( subs.get(si) == null ) {
         subs.set(si, new ArrayList<>());
@@ -177,8 +210,8 @@ public final class GraphFile {
         List<GraphNode> subList = subs.get(si);
         if (subList != null && !subList.isEmpty()) {
           GraphNode n0 = subList.get(0);
-          int lonBase = n0.iLon - n0.iLon % cellSize;
-          int latBase = n0.iLat - n0.iLat % cellSize;
+          int lonBase = n0.iLon - (n0.iLon - iLonBase) % tileSize;
+          int latBase = n0.iLat - (n0.iLat - iLatBase) % tileSize;
           bos.startCRC();
           new GraphTile(lonBase, latBase).encodeTile(subList, bos);
           bos.writeLong(bos.finishCRC());
@@ -229,12 +262,15 @@ public final class GraphFile {
 
   public void checkDecodeTile(GraphNode template, WayDescriptionValidator wayDescriptionValidator, WaypointMatcher waypointMatcher, Map<Long, GraphNode> hollowNodes)
     throws Exception {
-    int lonIdx = (template.iLon-iLonBase) / cellSize;
-    int latIdx = (template.iLat-iLatBase) / cellSize;
+    int lonIdx = (template.iLon-iLonBase) / tileSize;
+    int latIdx = (template.iLat-iLatBase) / tileSize;
+    if (lonIdx < 0 || lonIdx >= divisor || latIdx < 0 || latIdx >= divisor) {
+      throw new IllegalArgumentException("position " + template + " is outside of " + file);
+    }
     int subIdx = latIdx * divisor + lonIdx;
     if ( !tileDecoded.get(subIdx) ) {
-      int lonBase = lonIdx * cellSize + iLonBase;
-      int latBase = latIdx * cellSize + iLatBase;
+      int lonBase = lonIdx * tileSize + iLonBase;
+      int latBase = latIdx * tileSize + iLatBase;
       decodeTileForIndex(subIdx, lonBase, latBase, wayDescriptionValidator, waypointMatcher, hollowNodes);
       tileDecoded.set(subIdx);
     }
@@ -278,7 +314,11 @@ public final class GraphFile {
     is.close();
   }
 
-  /**   * Speed test: decodes all tiles of a file, without validator and matcher.   * Usage: GraphFile E5_N45.rd5 [repetitions]   * With repetitions > 1 the first runs serve as HotSpot warm-up; timing is printed per run.   */
+  /**
+   * Speed test: decodes all tiles of a file, without validator and matcher.
+   * Usage: GraphFile E5_N45.rd5 [repetitions]
+   * With repetitions &gt; 1 the first runs serve as HotSpot warm-up; timing is printed per run.
+   */
   public static void main(String[] args) throws Exception {
     File f = new File(args[0]);
     int repetitions = args.length > 1 ? Integer.parseInt(args[1]) : 1;
@@ -293,15 +333,15 @@ public final class GraphFile {
     int iLonBase = (lonDeg + 180) * 1000000;
     int iLatBase = (latDeg + 90) * 1000000;
 
-    GraphFile gf = new GraphFile(f, iLonBase, iLatBase);
+    GraphFile gf = new GraphFile(f);
     gf.openForReading();
     try {
       int nTiles = gf.divisor * gf.divisor;
       for (int rep = 1; rep <= repetitions; rep++) {
         long t0 = System.nanoTime();
         for (int idx = 0; idx < nTiles; idx++) {
-          int lonBase = (idx % gf.divisor) * gf.cellSize + iLonBase;
-          int latBase = (idx / gf.divisor) * gf.cellSize + iLatBase;
+          int lonBase = (idx % gf.divisor) * gf.tileSize + iLonBase;
+          int latBase = (idx / gf.divisor) * gf.tileSize + iLatBase;
           gf.decodeTileForIndex(idx, lonBase, latBase, null, null, new HashMap<>());
         }
         long dt = System.nanoTime() - t0;

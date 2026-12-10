@@ -336,7 +336,7 @@ public class WayLinker extends ItemCutter implements ItemListener, Runnable {
 
     // and write the filtered nodes to a file
     File outFile = fileFromTemplate(wayfile, outTileDir, dataTilesSuffix);
-    new GraphFile( outFile, minLon, minLat).createWithNodes( nodesList );
+    new GraphFile( outFile).createWithNodes( nodesList, minLon, minLat, 5, 160 );
   }
 
   private List<GraphNode> filterNodes( List<GraphNode> nodes ) {

@@ -50,8 +50,8 @@ public class GraphNavigationTest {
 
     // write the nodes into a file
     File segmentDir = tmpDir.newFolder("segments" + nodeCount);
-    new GraphFile(new File(segmentDir, "E0_N0.gd5"), 180000000, 90000000).createWithNodes(
-      navigateRing( start, false, false, null ) );
+    new GraphFile(new File(segmentDir, "E0_N0.gd5")).createWithNodes(
+      navigateRing( start, false, false, null ), 180000000, 90000000, 5, 160 );
 
     // now recover the ring from the file and navigate again
     GraphProvider graphProvider = new GraphProvider(segmentDir, "gd5", null);
@@ -89,11 +89,11 @@ public class GraphNavigationTest {
     GraphNode last = null;
     GraphNode first = null;
     double angleStep = 2.0 * Math.PI / nodeCount;
-    int cellsize = 1000000 / 32;
+    int tileSize = 1000000 / 32;
     for ( int i = 0; i < nodeCount; i++ )
     {
       double angle = i * angleStep;
-      GraphNode n = node( (int)(cellsize + 1000*Math.cos(angle)), (int)(cellsize + 1000*Math.sin(angle)) );
+      GraphNode n = node( (int)(tileSize + 1000*Math.cos(angle)), (int)(tileSize + 1000*Math.sin(angle)) );
       if ( last != null )
       {
         last.createLink( i % 5 == 0 ? WAY2 : WAY, n );

@@ -13,9 +13,11 @@ import java.util.Map;
 import java.util.Set;
 
 
-public final class GraphProvider implements AutoCloseable {
+public class GraphProvider implements AutoCloseable {
   private final File segmentDir;
   private final String fileSuffix;
+  private final int fileDegrees;
+  private int tileSize; // taken from the first opened file
 
   private final Map<Long, GraphNode> hollowNodes = new HashMap<>(4096);
 
@@ -28,6 +30,7 @@ public final class GraphProvider implements AutoCloseable {
   public GraphProvider(File segmentDir, String fileSuffix, WayDescriptionValidator wayDescriptionValidator) {
     this.segmentDir = segmentDir;
     this.fileSuffix = fileSuffix;
+    this.fileDegrees = degreesFromSuffix(fileSuffix);
     this.wayDescriptionValidator = wayDescriptionValidator;
 
     if (!this.segmentDir.isDirectory()) {
@@ -123,8 +126,7 @@ public final class GraphProvider implements AutoCloseable {
   public void matchWaypointsToNodes(List<MatchedWaypoint> unmatchedWaypoints, double maxDistance, Set<Long> islandNodes) {
     WaypointMatcher waypointMatcher = new WaypointMatcher(unmatchedWaypoints, maxDistance, islandNodes);
     for (MatchedWaypoint mwp : unmatchedWaypoints) {
-      int cellsize = 1000000 / 32;
-      preloadPosition(mwp.waypoint, waypointMatcher, cellsize);
+      preloadPosition(mwp.waypoint, waypointMatcher);
     }
     for (MatchedWaypoint mwp : unmatchedWaypoints) {
       if (mwp.crossPoint == null) {
@@ -133,26 +135,54 @@ public final class GraphProvider implements AutoCloseable {
     }
   }
 
-  private void preloadPosition(GraphNode n, WaypointMatcher waypointMatcher, int d) {
+  private void preloadPosition(GraphNode n, WaypointMatcher waypointMatcher) {
     decodeSegmentFor(n, true, waypointMatcher);
+    int d = tileSize; // known from the first opened file
     for (int idxLat = -1; idxLat <= 1; idxLat++)
       for (int idxLon = -1; idxLon <= 1; idxLon++) {
         GraphNode nearBy;
         try {
           nearBy = new GraphNode(n.iLon + d * idxLon, n.iLat + d * idxLat);
         } catch (IllegalArgumentException iae) {
-          continue; // thet's the end of the world
+          continue; // that's the end of the world
         }
         decodeSegmentFor(nearBy, false, waypointMatcher );
       }
   }
 
+  /**
+   * The extent of a file in degrees, derived from the trailing digits of the suffix ("gd1" = 1, "gd5" = 5, "gd360" = 360).
+   * Files are aligned to multiples of this extent (relative to -180/-90).
+   */
+  static int degreesFromSuffix(String suffix) {
+    int end = suffix.length();
+    int start = end;
+    while (start > 0 && Character.isDigit(suffix.charAt(start - 1))) {
+      start--;
+    }
+    if (start == end) {
+      throw new IllegalArgumentException("cannot derive file size from suffix: " + suffix);
+    }
+    int degrees = Integer.parseInt(suffix.substring(start));
+    if (degrees <= 0 || degrees > 2000) {
+      throw new IllegalArgumentException("invalid file size in suffix: " + suffix);
+    }
+    return degrees;
+  }
+
+  /**
+   * Name (without suffix) of the file that covers the given position (micro-degrees, shifted by 180/90 degrees).
+   * Subclasses may override this, but must stay consistent with the file extent given by the suffix.
+   */
+  protected String fileNameForPosition(int iLon, int iLat) {
+    int extent = fileDegrees * 1000000;
+    int lonBase = Math.floorDiv(iLon, extent) * fileDegrees - 180;
+    int latBase = Math.floorDiv(iLat, extent) * fileDegrees - 90;
+    return GraphFile.getBaseName(lonBase, latBase);
+  }
+
   private GraphFile fileForSegment(GraphNode template, boolean failOnNoFile ) throws Exception {
-    int iLonBase = (template.iLon / 5000000)*5000000;
-    int iLatBase = (template.iLat / 5000000)*5000000;
-    int lonBase5 = iLonBase / 1000000 - 180;
-    int latBase5 = iLatBase / 1000000 -  90;
-    String filenameBase = GraphFile.getBaseName(lonBase5, latBase5);
+    String filenameBase = fileNameForPosition(template.iLon, template.iLat);
 
     currentFileName = filenameBase + "." + fileSuffix;
     if (fileCache.containsKey(filenameBase)) {
@@ -166,8 +196,11 @@ public final class GraphProvider implements AutoCloseable {
       fileCache.put(filenameBase, null);
       return null;
     }
-    GraphFile  osmf = new GraphFile(f, iLonBase, iLatBase);
+    GraphFile  osmf = new GraphFile(f);
     osmf.openForReading();
+    if (tileSize == 0) {
+      tileSize = osmf.getTileSize();
+    }
     fileCache.put(filenameBase, osmf);
     return osmf;
   }

@@ -36,7 +36,7 @@ public class DouglasPeuckerFilter {
 
   private static void dropTransferNode(GraphNode n) {
     if ( n.linkCount() == 0 ) {
-      return; // self-dropped (last member of a tranfernode-ring)
+      return; // self-dropped (last member of a transfernode-ring)
     }
     if ( !isTransferNode(n) ) {
       throw new RuntimeException( "not a transfer node!" );

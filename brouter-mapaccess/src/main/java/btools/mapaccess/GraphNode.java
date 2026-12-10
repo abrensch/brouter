@@ -191,6 +191,7 @@ public class GraphNode extends GraphLink {
   /**
    * Remove the given link from the link chain of <b>this</b> node only (one-sided unlink).
    * The chain is searched first, the link is only modified if it was found.
+   * The caller is responsible to also unlink it from the other node.
    *
    * @param link the link to remove
    * @return true if the link was in this node's chain and has been removed, false otherwise
