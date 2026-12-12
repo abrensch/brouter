@@ -170,8 +170,8 @@ public final class GraphTile {
             }
           }
           // sourceNode belongs to this tile, so only the target can still be hollow
-          if (waypointMatcher != null && !targetNode.isHollow()) {
-            waypointMatcher.match(sourceNode, targetNode);
+          if (waypointMatcher != null) {
+            waypointMatcher.matchDecodedLink(sourceNode, targetNode);
           }
         }
       }  // ... loop over links

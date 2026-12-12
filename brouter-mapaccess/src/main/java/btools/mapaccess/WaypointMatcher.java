@@ -2,6 +2,7 @@ package btools.mapaccess;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 
 /**
@@ -18,25 +19,32 @@ public final class WaypointMatcher {
 
   private final boolean update;
 
+  private final Predicate<GraphNode> hollowTargetFilter;
+
   /**
    * Matching mode: the best match for each waypoint is searched and stored
    * in the {@link MatchedWaypoint}, using maxDistance as initial radius.
    *
-   * @param waypoints   the waypoints to match
-   * @param maxDistance the maximum distance in meters between a waypoint and its match
-   * @param islandNodes ids of nodes forming islands, segments between them are ignored; may be null
+   * @param waypoints          the waypoints to match
+   * @param maxDistance        the maximum distance in meters between a waypoint and its match
+   * @param islandNodes        ids of nodes forming islands, segments between them are ignored; may be null
+   * @param hollowTargetFilter decides whether a decoded link to a hollow target (a node in a tile
+   *                           not decoded yet) is matched; null to match all of them
    */
-  public WaypointMatcher(List<MatchedWaypoint> waypoints, double maxDistance, Set<Long> islandNodes) {
-    this(waypoints, islandNodes, true);
+  public WaypointMatcher(List<MatchedWaypoint> waypoints, double maxDistance, Set<Long> islandNodes,
+                         Predicate<GraphNode> hollowTargetFilter) {
+    this(waypoints, islandNodes, true, hollowTargetFilter);
     for (MatchedWaypoint mwp : waypoints) {
       mwp.radius = maxDistance;
     }
   }
 
-  private WaypointMatcher(List<MatchedWaypoint> waypoints, Set<Long> islandNodes, boolean update) {
+  private WaypointMatcher(List<MatchedWaypoint> waypoints, Set<Long> islandNodes, boolean update,
+                          Predicate<GraphNode> hollowTargetFilter) {
     this.waypoints = waypoints;
     this.islandNodes = islandNodes;
     this.update = update;
+    this.hollowTargetFilter = hollowTargetFilter;
   }
 
   /**
@@ -45,7 +53,24 @@ public final class WaypointMatcher {
    * @param waypoints points to check against; each must have its radius set
    */
   public static WaypointMatcher forChecking(List<MatchedWaypoint> waypoints) {
-    return new WaypointMatcher(waypoints, null, false);
+    return new WaypointMatcher(waypoints, null, false, null);
+  }
+
+  /**
+   * Called by the decoder for each routable link of a decoded tile.
+   * Every link is a straight line between its two nodes, so a link to a hollow
+   * target (in a tile not decoded yet) is matched as well, as its geometry is fully known.
+   * This way a link is found if at least one of its ends is in a decoded tile.
+   * Links to hollow targets rejected by the hollow target filter are ignored.
+   *
+   * @param source the node of the decoded tile
+   * @param target the other node of the link, may be hollow
+   */
+  void matchDecodedLink(GraphNode source, GraphNode target) {
+    if (target.isHollow() && hollowTargetFilter != null && !hollowTargetFilter.test(target)) {
+      return;
+    }
+    match(source, target);
   }
 
   /**

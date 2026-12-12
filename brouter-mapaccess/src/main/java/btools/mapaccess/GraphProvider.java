@@ -152,6 +152,8 @@ public class GraphProvider implements AutoCloseable {
   /**
    * Matches the given waypoints to the nearest accessible links, loading the
    * tiles around each waypoint. The results are stored in the {@link MatchedWaypoint}s.
+   * A link is found if at least one of its ends lies in a loaded tile, unless the other
+   * end lies in a missing data file (such a link is not routable, see {@link #expandNode}).
    *
    * @param unmatchedWaypoints the waypoints to match
    * @param maxDistance        the maximum distance in meters between a waypoint and its match
@@ -166,7 +168,7 @@ public class GraphProvider implements AutoCloseable {
       throw new IllegalArgumentException("invalid borderTiles: " + borderTiles);
     }
     clean(); // the matcher is only fed while decoding, so start with nothing decoded
-    WaypointMatcher waypointMatcher = new WaypointMatcher(unmatchedWaypoints, maxDistance, islandNodes);
+    WaypointMatcher waypointMatcher = new WaypointMatcher(unmatchedWaypoints, maxDistance, islandNodes, this::hasDataFileFor);
     for (MatchedWaypoint mwp : unmatchedWaypoints) {
       preloadPosition(mwp.waypoint, borderTiles, waypointMatcher);
     }
@@ -234,15 +236,35 @@ public class GraphProvider implements AutoCloseable {
     return GraphFile.getBaseName(lonBase, latBase);
   }
 
+  /**
+   * Checks whether a data file exists for the position of the given node, without opening it.
+   * Missing files are remembered in the file cache, like in {@link #fileForPosition}.
+   *
+   * @param n a node providing the position
+   * @return true if there is a data file for that position
+   */
+  private boolean hasDataFileFor(GraphNode n) {
+    String filenameBase = fileNameForPosition(n.iLon, n.iLat);
+    if (fileCache.containsKey(filenameBase)) {
+      return fileCache.get(filenameBase) != null;
+    }
+    if (new File(dataDir, filenameBase + "." + fileSuffix).exists()) {
+      return true;
+    }
+    fileCache.put(filenameBase, null);
+    return false;
+  }
+
   private GraphFile fileForPosition(GraphNode template, boolean failOnNoFile ) throws Exception {
     String filenameBase = fileNameForPosition(template.iLon, template.iLat);
 
     currentFileName = filenameBase + "." + fileSuffix;
-    if (fileCache.containsKey(filenameBase)) {
-      return fileCache.get(filenameBase);
+    GraphFile cached = fileCache.get(filenameBase);
+    if (cached != null) {
+      return cached;
     }
     File f = new File(dataDir, currentFileName);
-    if (!f.exists()) {
+    if (fileCache.containsKey(filenameBase) || !f.exists()) { // already known as missing, or not existing
       if (failOnNoFile) {
         throw new IllegalArgumentException("datafile " + currentFileName + " not found");
       }
