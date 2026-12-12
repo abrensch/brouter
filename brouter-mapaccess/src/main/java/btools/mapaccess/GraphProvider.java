@@ -25,8 +25,6 @@ public class GraphProvider implements AutoCloseable {
 
   private final WayDescriptionValidator wayDescriptionValidator;
 
-  private String currentFileName;
-
   private final Map<String, GraphFile> fileCache = new HashMap<>(4);
 
   /**
@@ -82,7 +80,7 @@ public class GraphProvider implements AutoCloseable {
     } catch (RuntimeException re) {
       throw re;
     } catch (Exception e) {
-      throw new RuntimeException("error reading datafile " + currentFileName + ": " + e, e);
+      throw new RuntimeException("error reading datafile " + fileNameFor(template) + ": " + e, e);
     }
   }
 
@@ -237,36 +235,38 @@ public class GraphProvider implements AutoCloseable {
   }
 
   /**
-   * Checks whether a data file exists for the position of the given node, without opening it.
-   * Missing files are remembered in the file cache, like in {@link #fileForPosition}.
+   * Checks whether there is a data file for the position of the given node.
+   * The file is opened (header and tile index), so it is cached for later use
+   * and a corrupt file is reported right away.
    *
    * @param n a node providing the position
    * @return true if there is a data file for that position
+   * @throws RuntimeException if the data file cannot be read
    */
   private boolean hasDataFileFor(GraphNode n) {
-    String filenameBase = fileNameForPosition(n.iLon, n.iLat);
-    if (fileCache.containsKey(filenameBase)) {
-      return fileCache.get(filenameBase) != null;
+    try {
+      return fileForPosition(n, false) != null;
+    } catch (IOException e) {
+      throw new RuntimeException("error reading datafile " + fileNameFor(n) + ": " + e.getMessage(), e);
     }
-    if (new File(dataDir, filenameBase + "." + fileSuffix).exists()) {
-      return true;
-    }
-    fileCache.put(filenameBase, null);
-    return false;
   }
 
-  private GraphFile fileForPosition(GraphNode template, boolean failOnNoFile ) throws Exception {
-    String filenameBase = fileNameForPosition(template.iLon, template.iLat);
+  private String fileNameFor(GraphNode n) {
+    return fileNameForPosition(n.iLon, n.iLat) + "." + fileSuffix;
+  }
 
-    currentFileName = filenameBase + "." + fileSuffix;
+  private GraphFile fileForPosition(GraphNode template, boolean failOnNoFile ) throws IOException {
+    String filenameBase = fileNameForPosition(template.iLon, template.iLat);
+    String fileName = filenameBase + "." + fileSuffix;
+
     GraphFile cached = fileCache.get(filenameBase);
     if (cached != null) {
       return cached;
     }
-    File f = new File(dataDir, currentFileName);
+    File f = new File(dataDir, fileName);
     if (fileCache.containsKey(filenameBase) || !f.exists()) { // already known as missing, or not existing
       if (failOnNoFile) {
-        throw new IllegalArgumentException("datafile " + currentFileName + " not found");
+        throw new IllegalArgumentException("datafile " + fileName + " not found");
       }
       fileCache.put(filenameBase, null);
       return null;
