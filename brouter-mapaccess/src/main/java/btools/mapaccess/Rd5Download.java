@@ -379,7 +379,7 @@ public final class Rd5Download {
       connection.setRequestProperty("User-Agent", "Rd5Download/" + version);
       connection.setDoInput(true);
       connection.connect();
-      if (connection.getResponseCode() != 200) System.out.println("httpFileExists resp " + connection.getResponseCode() + " for " + downloadUrl);
+      if (connection.getResponseCode() != 200 && DEBUG) System.out.println("httpFileExists resp " + connection.getResponseCode() + " for " + downloadUrl);
       return connection.getResponseCode() == HttpURLConnection.HTTP_OK;
     } catch (javax.net.ssl.SSLHandshakeException e) {
       String url = downloadUrl.toString().replace("https://", "http://");
@@ -391,7 +391,7 @@ public final class Rd5Download {
         connection.setRequestProperty("User-Agent", "Rd5Download/" + version);
         connection.setDoInput(true);
         connection.connect();
-        if (connection.getResponseCode() != 200) System.out.println("httpFileExists resp " + connection.getResponseCode() + " for " + downloadUrl);
+        if (connection.getResponseCode() != 200 && DEBUG) System.out.println("httpFileExists resp " + connection.getResponseCode() + " for " + downloadUrl);
         return connection.getResponseCode() == HttpURLConnection.HTTP_OK;
       } finally {
         if (connection != null) connection.disconnect();
