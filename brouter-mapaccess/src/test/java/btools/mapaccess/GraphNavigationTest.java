@@ -50,11 +50,11 @@ public class GraphNavigationTest {
     start.setBits(0x20 | 0x100);
     start.setHollow();
 
-    File segmentDir = tmpDir.newFolder("segments-bits");
-    new GraphFile(new File(segmentDir, "E0_N0.gd5")).createWithNodes(
+    File dataDir = tmpDir.newFolder("data-bits");
+    new GraphFile(new File(dataDir, "E0_N0.gd5")).createWithNodes(
       navigateRing(start, false, false, null), 180000000, 90000000, 5, 160);
 
-    try (GraphProvider graphProvider = new GraphProvider(segmentDir, "gd5", null)) {
+    try (GraphProvider graphProvider = new GraphProvider(dataDir, "gd5", null)) {
       GraphNode decoded = graphProvider.getGraphNode(start);
       graphProvider.expandNode(decoded);
       assertEquals(0x20 | 0x100, decoded.getBits());
@@ -92,12 +92,12 @@ public class GraphNavigationTest {
     GraphNode start = createRing(nodeCount);
 
     // write the nodes into a file
-    File segmentDir = tmpDir.newFolder("segments" + nodeCount);
-    new GraphFile(new File(segmentDir, "E0_N0.gd5")).createWithNodes(
+    File dataDir = tmpDir.newFolder("data" + nodeCount);
+    new GraphFile(new File(dataDir, "E0_N0.gd5")).createWithNodes(
       navigateRing( start, false, false, null ), 180000000, 90000000, 5, 160 );
 
     // now recover the ring from the file and navigate again
-    try (GraphProvider graphProvider = new GraphProvider(segmentDir, "gd5", null)) {
+    try (GraphProvider graphProvider = new GraphProvider(dataDir, "gd5", null)) {
       checkRecoveredRing(start, nodeCount, graphProvider);
     }
   }
@@ -108,11 +108,11 @@ public class GraphNavigationTest {
     int nodeCount = 1000;
     GraphNode start = createRing(nodeCount);
 
-    File segmentDir = tmpDir.newFolder("segments-gd1");
-    new GraphFile(new File(segmentDir, "E0_N0.gd1")).createWithNodes(
+    File dataDir = tmpDir.newFolder("data-gd1");
+    new GraphFile(new File(dataDir, "E0_N0.gd1")).createWithNodes(
       navigateRing( start, false, false, null ), 180000000, 90000000, 1, 32 );
 
-    try (GraphProvider graphProvider = new GraphProvider(segmentDir, "gd1", null)) {
+    try (GraphProvider graphProvider = new GraphProvider(dataDir, "gd1", null)) {
       checkRecoveredRing(start, nodeCount, graphProvider);
     }
   }
@@ -124,11 +124,11 @@ public class GraphNavigationTest {
     GraphNode start = createRing(nodeCount);
 
     // one world, one file: the base is the south-west corner of the world
-    File segmentDir = tmpDir.newFolder("segments-gd360");
-    new GraphFile(new File(segmentDir, "W180_S90.gd360")).createWithNodes(
+    File dataDir = tmpDir.newFolder("data-gd360");
+    new GraphFile(new File(dataDir, "W180_S90.gd360")).createWithNodes(
       navigateRing( start, false, false, null ), 0, 0, 360, 360 );
 
-    try (GraphProvider graphProvider = new GraphProvider(segmentDir, "gd360", null)) {
+    try (GraphProvider graphProvider = new GraphProvider(dataDir, "gd360", null)) {
       checkRecoveredRing(start, nodeCount, graphProvider);
     }
   }

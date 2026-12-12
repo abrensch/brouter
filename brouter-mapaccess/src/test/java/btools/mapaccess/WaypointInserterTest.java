@@ -33,7 +33,7 @@ public class WaypointInserterTest
   private GraphProvider graphProvider;
 
   /**
-   * Creates a simple graph (4 nodes in a row), writes it into a segment file
+   * Creates a simple graph (4 nodes in a row), writes it into a data file
    * and opens a GraphProvider on it.
    */
   @Before
@@ -54,10 +54,10 @@ public class WaypointInserterTest
     n5.createLink( WAY, n6 );
 
     // write the nodes into a file
-    File segmentDir = tmpDir.newFolder("segments" );
-    new GraphFile(new File(segmentDir, "E0_N0.gd5")).createWithNodes(
+    File dataDir = tmpDir.newFolder("data" );
+    new GraphFile(new File(dataDir, "E0_N0.gd5")).createWithNodes(
       List.of(n1, n2, n3, n4, n5, n6), 180000000, 90000000, 5, 160 );
-    graphProvider = new GraphProvider( segmentDir, "gd5", null );
+    graphProvider = new GraphProvider( dataDir, "gd5", null );
   }
 
   @Test

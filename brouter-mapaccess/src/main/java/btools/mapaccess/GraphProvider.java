@@ -16,7 +16,7 @@ import java.util.Set;
  * @author ab
  */
 public class GraphProvider implements AutoCloseable {
-  private final File segmentDir;
+  private final File dataDir;
   private final String fileSuffix;
   private int fileDegrees;
   private int tileSize; // taken from the first opened file
@@ -30,19 +30,19 @@ public class GraphProvider implements AutoCloseable {
   private final Map<String, GraphFile> fileCache = new HashMap<>(4);
 
   /**
-   * @param segmentDir               the directory containing the data files
+   * @param dataDir               the directory containing the data files
    * @param fileSuffix               the file suffix (e.g. "gd5"); its trailing digits define the extent of a file in degrees
    * @param wayDescriptionValidator  validator deciding which ways are routable and normalizing the way descriptions
    * @throws IllegalArgumentException if no file extent can be derived from the suffix
    * @throws RuntimeException         if the segment directory does not exist
    */
-  public GraphProvider(File segmentDir, String fileSuffix, WayDescriptionValidator wayDescriptionValidator) {
-    this.segmentDir = segmentDir;
+  public GraphProvider(File dataDir, String fileSuffix, WayDescriptionValidator wayDescriptionValidator) {
+    this.dataDir = dataDir;
     this.fileSuffix = fileSuffix;
     this.wayDescriptionValidator = wayDescriptionValidator;
 
-    if (!this.segmentDir.isDirectory()) {
-      throw new RuntimeException("segment directory " + segmentDir.getAbsolutePath() + " does not exist");
+    if (!this.dataDir.isDirectory()) {
+      throw new RuntimeException("data directory " + dataDir.getAbsolutePath() + " does not exist");
     }
   }
 
@@ -52,9 +52,9 @@ public class GraphProvider implements AutoCloseable {
    */
   public void clean() {
     hollowNodes.clear();
-    for (GraphFile osmf : fileCache.values()) {
-      if ( osmf != null ) {
-        osmf.clean();
+    for (GraphFile graphFile : fileCache.values()) {
+      if ( graphFile != null ) {
+        graphFile.clean();
       }
     }
   }
@@ -69,13 +69,13 @@ public class GraphProvider implements AutoCloseable {
    * @throws IllegalArgumentException if failOnNoFile is set and the data file does not exist
    * @throws RuntimeException         if the data file cannot be read
    */
-  public boolean decodeSegmentFor(GraphNode template, boolean failOnNoFile, WaypointMatcher waypointMatcher  ) {
+  public boolean decodeTileFor(GraphNode template, boolean failOnNoFile, WaypointMatcher waypointMatcher  ) {
     try {
-      GraphFile osmf = fileForSegment(template, failOnNoFile);
-      if (osmf == null) {
+      GraphFile graphFile = fileForPosition(template, failOnNoFile);
+      if (graphFile == null) {
         return false;
       }
-      osmf.checkDecodeTile(template, wayDescriptionValidator, waypointMatcher, hollowNodes);
+      graphFile.checkDecodeTile(template, wayDescriptionValidator, waypointMatcher, hollowNodes);
       return true;
     } catch (IOException re) {
       throw new RuntimeException(re.getMessage());
@@ -95,7 +95,7 @@ public class GraphProvider implements AutoCloseable {
    */
   private boolean obtainNonHollowNode(GraphNode node) {
     if (node.isHollow()) {
-      decodeSegmentFor(node, false, null);
+      decodeTileFor(node, false, null);
     }
     return !node.isHollow();
   }
@@ -178,7 +178,7 @@ public class GraphProvider implements AutoCloseable {
   }
 
   private void preloadPosition(GraphNode n, int borderTiles, WaypointMatcher waypointMatcher) {
-    decodeSegmentFor(n, true, waypointMatcher);
+    decodeTileFor(n, true, waypointMatcher);
     int d = tileSize; // known from the first opened file
     for (int idxLat = -borderTiles; idxLat <= borderTiles; idxLat++)
       for (int idxLon = -borderTiles; idxLon <= borderTiles; idxLon++) {
@@ -188,7 +188,7 @@ public class GraphProvider implements AutoCloseable {
         } catch (IllegalArgumentException iae) {
           continue; // that's the end of the world
         }
-        decodeSegmentFor(nearBy, false, waypointMatcher );
+        decodeTileFor(nearBy, false, waypointMatcher );
       }
   }
 
@@ -234,14 +234,14 @@ public class GraphProvider implements AutoCloseable {
     return GraphFile.getBaseName(lonBase, latBase);
   }
 
-  private GraphFile fileForSegment(GraphNode template, boolean failOnNoFile ) throws Exception {
+  private GraphFile fileForPosition(GraphNode template, boolean failOnNoFile ) throws Exception {
     String filenameBase = fileNameForPosition(template.iLon, template.iLat);
 
     currentFileName = filenameBase + "." + fileSuffix;
     if (fileCache.containsKey(filenameBase)) {
       return fileCache.get(filenameBase);
     }
-    File f = new File(segmentDir, currentFileName);
+    File f = new File(dataDir, currentFileName);
     if (!f.exists()) {
       if (failOnNoFile) {
         throw new IllegalArgumentException("datafile " + currentFileName + " not found");
@@ -249,13 +249,13 @@ public class GraphProvider implements AutoCloseable {
       fileCache.put(filenameBase, null);
       return null;
     }
-    GraphFile  osmf = new GraphFile(f);
-    osmf.openForReading();
+    GraphFile  graphFile = new GraphFile(f);
+    graphFile.openForReading();
     if (tileSize == 0) {
-      tileSize = osmf.getTileSize();
+      tileSize = graphFile.getTileSize();
     }
-    fileCache.put(filenameBase, osmf);
-    return osmf;
+    fileCache.put(filenameBase, graphFile);
+    return graphFile;
   }
 
   /**

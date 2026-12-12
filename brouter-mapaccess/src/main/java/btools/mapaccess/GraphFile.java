@@ -174,14 +174,14 @@ public final class GraphFile {
         validateGeometry(lonBase, latBase, extent, divisor);
       }
 
-      int nCaches = divisor * divisor;
-      long[] index = new long[nCaches + 1];
+      int nTiles = divisor * divisor;
+      long[] index = new long[nTiles + 1];
       byte[] ab = getDataFromFile( tileIndexStart, tileIndexSize, "index-data" );
       try ( BitInputStream bis = new BitInputStream( ab ) )
       {
         AdaptiveDiffDecoder diffDecoder = new AdaptiveDiffDecoder( bis );
         long p0 = 0L;
-        for ( int i = 0; i <= nCaches; i++ )
+        for ( int i = 0; i <= nTiles; i++ )
         {
           p0 = index[i] = p0 + diffDecoder.decode();
         }
@@ -213,26 +213,26 @@ public final class GraphFile {
   public void createWithNodes(List<GraphNode> nodes, int iLonBase, int iLatBase, int degrees, int divisor) throws IOException {
     validateGeometry(iLonBase, iLatBase, degrees*1000000L, divisor);
     int nTiles = divisor * divisor;
-    // sort the nodes in sub-lists for the tiles...
-    List<ArrayList<GraphNode>> subs = new ArrayList<>(nTiles);
+    // sort the nodes into per-tile lists...
+    List<ArrayList<GraphNode>> tileNodes = new ArrayList<>(nTiles);
     for (int i = 0; i < nTiles; i++) {
-      subs.add(null);
+      tileNodes.add(null);
     }
     for (GraphNode n : nodes) {
       if ( n.iLon < iLonBase || n.iLon >= iLonBase + extent || n.iLat < iLatBase ||  n.iLat >= iLatBase + extent ) {
         throw new IllegalArgumentException("node " + n + " is out of bounds for this GraphFile");
       }
-      int subLonIdx = (n.iLon - iLonBase) / tileSize;
-      int subLatIdx = (n.iLat - iLatBase) / tileSize;
-      int si = subLatIdx * divisor + subLonIdx;
-      if ( subs.get(si) == null ) {
-        subs.set(si, new ArrayList<>());
+      int lonIdx = (n.iLon - iLonBase) / tileSize;
+      int latIdx = (n.iLat - iLatBase) / tileSize;
+      int tileIdx = latIdx * divisor + lonIdx;
+      if ( tileNodes.get(tileIdx) == null ) {
+        tileNodes.set(tileIdx, new ArrayList<>());
       }
-      subs.get(si).add(n);
+      tileNodes.get(tileIdx).add(n);
     }
-    for( ArrayList<GraphNode> sub : subs) {
-      if (sub != null) {
-        sub.trimToSize();
+    for( ArrayList<GraphNode> nodesOfTile : tileNodes) {
+      if (nodesOfTile != null) {
+        nodesOfTile.trimToSize();
       }
     }
     tileIndex= new long[nTiles + 1];
@@ -253,17 +253,17 @@ public final class GraphFile {
       bos.write(dummyHeader);
 
       tileIndex[0] = headerSize+8;
-      for (int si = 0; si < nTiles; si++) {
-        List<GraphNode> subList = subs.get(si);
-        if (subList != null && !subList.isEmpty()) {
-          GraphNode n0 = subList.get(0);
+      for (int tileIdx = 0; tileIdx < nTiles; tileIdx++) {
+        List<GraphNode> nodesOfTile = tileNodes.get(tileIdx);
+        if (nodesOfTile != null && !nodesOfTile.isEmpty()) {
+          GraphNode n0 = nodesOfTile.get(0);
           int lonBase = n0.iLon - (n0.iLon - iLonBase) % tileSize;
           int latBase = n0.iLat - (n0.iLat - iLatBase) % tileSize;
           bos.startCRC();
-          new GraphTile(lonBase, latBase).encodeTile(subList, bos);
+          new GraphTile(lonBase, latBase).encodeTile(nodesOfTile, bos);
           bos.writeLong(bos.finishCRC());
         }
-        tileIndex[si + 1] = bos.getBitPosition() >> 3;
+        tileIndex[tileIdx + 1] = bos.getBitPosition() >> 3;
       }
       tileIndexStart = bos.getBitPosition() >> 3;
       bos.startCRC();
@@ -323,12 +323,12 @@ public final class GraphFile {
     if (lonIdx < 0 || lonIdx >= divisor || latIdx < 0 || latIdx >= divisor) {
       throw new IllegalArgumentException("position " + template + " is outside of " + file);
     }
-    int subIdx = latIdx * divisor + lonIdx;
-    if ( !tileDecoded.get(subIdx) ) {
+    int tileIdx = latIdx * divisor + lonIdx;
+    if ( !tileDecoded.get(tileIdx) ) {
       int lonBase = lonIdx * tileSize + iLonBase;
       int latBase = latIdx * tileSize + iLatBase;
-      decodeTileForIndex(subIdx, lonBase, latBase, wayDescriptionValidator, waypointMatcher, hollowNodes);
-      tileDecoded.set(subIdx);
+      decodeTileForIndex(tileIdx, lonBase, latBase, wayDescriptionValidator, waypointMatcher, hollowNodes);
+      tileDecoded.set(tileIdx);
     }
   }
 
