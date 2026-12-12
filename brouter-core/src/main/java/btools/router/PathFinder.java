@@ -1,11 +1,12 @@
 package btools.router;
 
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 import btools.mapaccess.GraphLink;
 import btools.mapaccess.GraphNode;
-import btools.mapaccess.GraphNodeNamed;
 import btools.mapaccess.MatchedWaypoint;
 import btools.mapaccess.GraphProvider;
 import btools.mapaccess.WaypointInserter;
@@ -51,20 +52,18 @@ final class PathFinder {
 
     int maxTotalCost = guideTrack != null ? guideTrack.cost + 5000 : 1000000000;
 
-    GraphNodeNamed endPos = new GraphNodeNamed(endWp.crossPoint);
+    // make the start- and end-crosspoints real network nodes
+    Map<Long, GraphNode> nodes = new WaypointInserter(graphProvider, Arrays.asList(startWp, endWp)).getInsertedNodes();
+    GraphNode startNode = nodes.get( startWp.crossPoint.getIdFromPos());
+    GraphNode endNode = nodes.get(endWp.crossPoint.getIdFromPos());
 
-    // insert the start- and end-crosspoints into the graph
-    WaypointInserter inserter = new WaypointInserter(graphProvider, startWp, endWp);
+    endNode.nodeDescription = null; // tags must not block the end node
 
+    // seed the open set with the start node
     SortedHeap<OsmPath> openSet = new SortedHeap<>();
-    for (GraphNode n : inserter.getInsertedNodes()) {
-      if (n.hasBits(GraphNode.STARTNODE_BIT)) {
-        OsmPath startPath = routingContext.createPath(new GraphLink(null, n));
-        openSet.add(0, startPath);
-      }
-    }
+    openSet.add(0, routingContext.createPath(new GraphLink(null, startNode)));
 
-    for (; ; ) {
+    for (; ; ) { // start processing the openSet
       if (routingContext.isTerminated()) {
         throw new IllegalArgumentException("operation killed by thread-priority-watchdog after " + (System.currentTimeMillis() - startTime) / 1000 + " seconds");
       }
@@ -105,7 +104,7 @@ final class PathFinder {
         visitedNodes.add(currentNode.getIdFromPos());
       }
 
-      if (currentNode.hasBits(GraphNode.ENDNODE_BIT)) {
+      if (currentNode == endNode) {
         // track found, compile
         return compileTrack(path, routingContext, guideTrack);
       }
@@ -162,7 +161,7 @@ final class PathFinder {
             // not along the guide-track, discard, but register for voice-hint processing
             if (routingContext.turnInstructionMode > 0) {
               OsmPath detour = routingContext.createPath(path, link, refTrack, true);
-              if (detour.cost >= 0. && !nextNode.hasBits(GraphNode.STARTNODE_BIT)) {
+              if (detour.cost >= 0. && nextNode != startNode) {
                 guideTrack.registerDetourForId(currentNode.getIdFromPos(), OsmPathElement.create(detour));
               }
             }
@@ -173,9 +172,9 @@ final class PathFinder {
         OsmPath testPath = routingContext.createPath(path, link, refTrack, guideTrack != null);
         if (testPath.cost >= 0 &&
           (testPath.sourceNode.getIdFromPos() != testPath.targetNode.getIdFromPos())) {
-          testPath.airDistance = nextNode.calcDistance(endPos);
+          testPath.airDistance = nextNode.calcDistance(endNode);
 
-          if (nextNode.hasBits(GraphNode.ENDNODE_BIT) || testPath.cost + testPath.airDistance <= maxTotalCost + addDiff) {
+          if (nextNode == endNode || testPath.cost + testPath.airDistance <= maxTotalCost + addDiff) {
             testPath.treeDepth = path.treeDepth + 1;
             openSet.add(testPath.cost + (int) (testPath.airDistance * airDistanceCostFactor), testPath);
           }

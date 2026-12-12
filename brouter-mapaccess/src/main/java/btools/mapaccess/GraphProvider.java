@@ -9,7 +9,7 @@ import java.util.Set;
 
 /**
  * Provides the routing graph from a directory of data files, decoding the tiles
- * lazily on demand and caching the decoded nodes.
+ * lazily on demand and weaving theam into the graph.
  * <p>
  * Instances are not thread-safe. Use {@link #close()} to release the open files.
  *
@@ -18,7 +18,7 @@ import java.util.Set;
 public class GraphProvider implements AutoCloseable {
   private final File segmentDir;
   private final String fileSuffix;
-  private final int fileDegrees;
+  private int fileDegrees;
   private int tileSize; // taken from the first opened file
 
   private final Map<Long, GraphNode> hollowNodes = new HashMap<>(4096);
@@ -39,7 +39,6 @@ public class GraphProvider implements AutoCloseable {
   public GraphProvider(File segmentDir, String fileSuffix, WayDescriptionValidator wayDescriptionValidator) {
     this.segmentDir = segmentDir;
     this.fileSuffix = fileSuffix;
-    this.fileDegrees = degreesFromSuffix(fileSuffix);
     this.wayDescriptionValidator = wayDescriptionValidator;
 
     if (!this.segmentDir.isDirectory()) {
@@ -92,32 +91,32 @@ public class GraphProvider implements AutoCloseable {
    * which means it contains not just the id,
    * but also the actual data
    *
-   * @return true if successfull, false if node is still hollow
+   * @return true if the node is decoded, false if there is no data for it (it stays hollow)
    */
   private boolean obtainNonHollowNode(GraphNode node) {
     if (node.isHollow()) {
-      if ( !decodeSegmentFor(node, false, null) ) {
-        return false;
-      }
-      if (node.isHollow()) {
-        throw new RuntimeException("node must not be hollow after decoding available micro-tile");
-      }
+      decodeSegmentFor(node, false, null);
     }
-    return true;
+    return !node.isHollow();
   }
 
 
   /**
    * Make the node and all its link targets non-hollow.
    * Links to targets that cannot be loaded are detached from both ends,
-   * so they do not show up in further processing.
+   * so they do not show up in further processing; such targets stay hollow
+   * and known, which keeps one object per position.
+   * A node that cannot be loaded itself (e.g. a pure crosspoint) is not an error:
+   * it becomes a non-hollow "ghost" without links, no longer known to this provider.
+   * This is safe as its tile has been decoded, so the position will not be resolved again.
    *
    * @param n the node to expand
-   * @throws RuntimeException if the node itself cannot be loaded
    */
   public void expandNode(GraphNode n) {
     if (!obtainNonHollowNode(n)) {
-      throw new RuntimeException("Failed to obtain non-hollow node " + n);
+      n.clearHollow();
+      hollowNodes.remove(n.getIdFromPos(), n);
+      return;
     }
     GraphLink link = n.firstLink;
     while (link != null) {
@@ -145,7 +144,7 @@ public class GraphProvider implements AutoCloseable {
       return existing;
     }
     GraphNode graphNode = new GraphNode(template.iLon, template.iLat);
-    graphNode.setBits(GraphNode.HOLLOW_BIT);
+    graphNode.setHollow();
     hollowNodes.put(GraphNode.idFromPos(graphNode.iLon, graphNode.iLat), graphNode);
     return graphNode;
   }
@@ -166,6 +165,7 @@ public class GraphProvider implements AutoCloseable {
     if (borderTiles < 0) {
       throw new IllegalArgumentException("invalid borderTiles: " + borderTiles);
     }
+    clean(); // the matcher is only fed while decoding, so start with nothing decoded
     WaypointMatcher waypointMatcher = new WaypointMatcher(unmatchedWaypoints, maxDistance, islandNodes);
     for (MatchedWaypoint mwp : unmatchedWaypoints) {
       preloadPosition(mwp.waypoint, borderTiles, waypointMatcher);
@@ -210,7 +210,7 @@ public class GraphProvider implements AutoCloseable {
       throw new IllegalArgumentException("cannot derive file size from suffix: " + suffix);
     }
     int degrees = Integer.parseInt(suffix.substring(start));
-    if (degrees <= 0 || degrees > 2000) {
+    if (degrees <= 0 || degrees > 360) {
       throw new IllegalArgumentException("invalid file size in suffix: " + suffix);
     }
     return degrees;
@@ -225,6 +225,9 @@ public class GraphProvider implements AutoCloseable {
    * @return the file name without suffix, e.g. "E5_N45"
    */
   protected String fileNameForPosition(int iLon, int iLat) {
+    if ( fileDegrees == 0 ) {
+      fileDegrees = degreesFromSuffix(fileSuffix);
+    }
     int extent = fileDegrees * 1000000;
     int lonBase = Math.floorDiv(iLon, extent) * fileDegrees - 180;
     int latBase = Math.floorDiv(iLat, extent) * fileDegrees - 90;
@@ -270,4 +273,3 @@ public class GraphProvider implements AutoCloseable {
     }
   }
 }
-

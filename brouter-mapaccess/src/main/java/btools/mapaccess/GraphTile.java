@@ -22,6 +22,10 @@ import java.util.*;
  */
 public final class GraphTile {
 
+  private static final long NODE_DESCRIPTION_FEATURE = 1L;
+  private static final long TURN_RESTRICTION_FEATURE = 2L;
+  private static final int NODE_BITS_SIZE = 15;
+
   private final int lonBase;
   private final int latBase;
 
@@ -79,6 +83,11 @@ public final class GraphTile {
         return (int)bis.decodeUnsignedVarBits(2); // number of links, 0 = transfer node
       }
     };
+    HuffmanDecoder<Integer> nodeBitsDecoder = new HuffmanDecoder<>() {
+      protected Integer decodeObjectFromStream() throws IOException {
+        return (int) bis.decodeBits(NODE_BITS_SIZE);
+      }
+    };
     Number2PassDecoder extDiffDecoder = new Number2PassDecoder();
     Number2PassDecoder largeDiffDecoder = new Number2PassDecoder();
     AdaptiveDiffDecoder nodeEleDiff = new AdaptiveDiffDecoder(bis);
@@ -87,6 +96,7 @@ public final class GraphTile {
     indexDeltaDecoder1.init( bis, 7 );
     indexDeltaDecoder2.init( bis, 7 );
     linkCountDecoder.init( bis, 5 );
+    nodeBitsDecoder.init(bis, 6);
     largeDiffDecoder.init(bis);
     extDiffDecoder.init(bis);
     shrinkIDs = bis.decodeUniqueSortedArray();
@@ -147,7 +157,7 @@ public final class GraphTile {
               targetNode = hollowNodes.get(GraphNode.idFromPos(linkLon, linkLat));
               if (targetNode == null) { // node not yet known, create a new hollow proxy
                 targetNode = new GraphNode(linkLon, linkLat);
-                targetNode.setBits( GraphNode.HOLLOW_BIT );
+                targetNode.setHollow();
                 hollowNodes.put(GraphNode.idFromPos(linkLon, linkLat), targetNode);
               }
             }
@@ -166,8 +176,11 @@ public final class GraphTile {
         }
       }  // ... loop over links
 
-      GraphNode node = nodes[n] != null ? nodes[n] : dummy;
-      node.sElev = (short) nodeEleDiff.decode();
+      short elevation = (short) nodeEleDiff.decode();
+      int nodeBits = nodeBitsDecoder.decodeObject();
+      GraphNode node = nodes[n] != null ? nodes[n] : (nodeBits == 0 ? dummy : getNode(n));
+      node.sElev = elevation;
+      node.setBits(nodeBits);
 
       if (isTransferNode) {
 
@@ -180,9 +193,9 @@ public final class GraphTile {
           break; // no more node features
         }
         long featureBits = bis.decodeUnsignedVarBits(); // payload length in bits (excluding id and length)
-        if ( feature == 1L ) {
+        if ( feature == NODE_DESCRIPTION_FEATURE ) {
           node.nodeDescription = nodeDescriptionDecoder.decodeObject();
-        } else if ( feature == 2L ){
+        } else if ( feature == TURN_RESTRICTION_FEATURE ){
           // decode TR
           TurnRestriction tr = new TurnRestriction();
           tr.isPositive = bis.decodeBit();
@@ -214,7 +227,7 @@ public final class GraphTile {
       if (node == null) {
         node = new GraphNode(iLon, iLat);
       } else {
-        node.clearBits( GraphNode.HOLLOW_BIT );
+        node.clearHollow();
       }
       nodes[idx] = node;
     }
@@ -262,6 +275,11 @@ public final class GraphTile {
         bos.encodeUnsignedVarBits(i,2);
       }
     };
+    HuffmanEncoder<Integer> nodeBitsEncoder = new HuffmanEncoder<>() {
+      protected void encodeObjectToStream(Integer bits) throws IOException {
+        bos.encodeBits(NODE_BITS_SIZE, bits);
+      }
+    };
     Number2PassEncoder extDiffEncoder = new Number2PassEncoder();
     Number2PassEncoder largeDiffEncoder = new Number2PassEncoder();
 
@@ -279,6 +297,7 @@ public final class GraphTile {
       indexDeltaEncoder1.init(bos);
       indexDeltaEncoder2.init(bos);
       linkCountEncoder.init(bos);
+      nodeBitsEncoder.init(bos);
       largeDiffEncoder.init(bos);
       extDiffEncoder.init(bos);
       AdaptiveDiffEncoder nodeEleDiff = new AdaptiveDiffEncoder(bos);
@@ -336,24 +355,23 @@ public final class GraphTile {
           linksReceived[nodeIndex]++;
         }
 
-        // write elevation and node tags
+        // write elevation, generic bits, node tags, TRs, ...
         int sElev = node.sElev;
         nodeEleDiff.encode(sElev);
+        nodeBitsEncoder.encodeObject(node.getBits() & 0x7fff );
 
          if ( !isTransferNode ) { // node features for network nodes only
           if ( node.nodeDescription != null ) {
-            bos.encodeUnsignedVarBits(1L );  // node tags follow
-            bos.encodeUnsignedVarBits(0);  // (dummy) payload length
-            long start = bos.getBitPosition();
-            nodeDescriptionEncoder.encodeDescription(node.nodeDescription);
+            bos.encodeUnsignedVarBits(NODE_DESCRIPTION_FEATURE);  // node tags follow
             // featureBits cannot be determined for 2-pass codecs...
-            nodeFeatureBits.add( 0L );
+            bos.encodeUnsignedVarBits(0);  // (dummy) payload length
+            nodeDescriptionEncoder.encodeDescription(node.nodeDescription);
           }
 
           // write turn restrictions
           TurnRestriction tr = node.firstRestriction;
           while (tr != null) {
-            bos.encodeUnsignedVarBits(2L );  // TR follows
+            bos.encodeUnsignedVarBits(TURN_RESTRICTION_FEATURE);  // TR follows
             bos.encodeUnsignedVarBits(pass==1 ? 0 : nodeFeatureBits.get(nodeFeatureIndex++));  // payload length
             long start = bos.getBitPosition();
             bos.encodeBit(tr.isPositive);

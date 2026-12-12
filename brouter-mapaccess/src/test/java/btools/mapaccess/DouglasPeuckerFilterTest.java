@@ -68,7 +68,7 @@ public class DouglasPeuckerFilterTest {
     List<GraphNode> nodes = chain(sameWay(4), new int[][] {
         { 0, 0 }, { 1000, 0 }, { 2000, 0 }, { 3000, 0 }, { 4000, 0 } });
 
-    DouglasPeuckerFilter.filter(nodes, 0.4 );
+    DouglasPeuckerFilter.filter(nodes, 0.4, 0);
 
     GraphNode first = nodes.get(0);
     GraphNode last = nodes.get(4);
@@ -82,7 +82,7 @@ public class DouglasPeuckerFilterTest {
     List<GraphNode> nodes = chain(sameWay(2), new int[][] {
         { 0, 0 }, { 1000, 1 }, { 2000, 0 } });
 
-    DouglasPeuckerFilter.filter(nodes, 0.4);
+    DouglasPeuckerFilter.filter(nodes, 0.4, 0);
 
     assertEquals(2, forwardLength(nodes.get(0)));
   }
@@ -93,7 +93,7 @@ public class DouglasPeuckerFilterTest {
     List<GraphNode> nodes = chain(sameWay(2), new int[][] {
         { 0, 0 }, { 1000, 100 }, { 2000, 0 } });
 
-    DouglasPeuckerFilter.filter(nodes, 0.4);
+    DouglasPeuckerFilter.filter(nodes, 0.4, 0);
 
     assertEquals(3, forwardLength(nodes.get(0)));
     assertEquals(2, nodes.get(1).linkCount());
@@ -104,7 +104,7 @@ public class DouglasPeuckerFilterTest {
     List<GraphNode> nodes = chain(sameWay(4), new int[][] {
         { 0, 0 }, { 500, 0 }, { 1000, 0 }, { 1000, 500 }, { 1000, 1000 } });
 
-    DouglasPeuckerFilter.filter(nodes, 0.4);
+    DouglasPeuckerFilter.filter(nodes, 0.4, 0);
 
     assertEquals(3, forwardLength(nodes.get(0)));
     assertSame(nodes.get(2), nodes.get(0).firstLink.getTarget(nodes.get(0)));
@@ -116,7 +116,7 @@ public class DouglasPeuckerFilterTest {
     List<GraphNode> nodes = chain(ways, new int[][] {
         { 0, 0 }, { 1000, 0 }, { 2000, 0 } });
 
-    DouglasPeuckerFilter.filter(nodes, 0.4);
+    DouglasPeuckerFilter.filter(nodes, 0.4, 0);
 
     assertEquals(3, forwardLength(nodes.get(0)));
   }
@@ -127,9 +127,25 @@ public class DouglasPeuckerFilterTest {
         { 0, 0 }, { 1000, 0 }, { 2000, 0 } });
     nodes.get(1).nodeDescription = new byte[] { 7 };
 
-    DouglasPeuckerFilter.filter(nodes, 0.4);
+    DouglasPeuckerFilter.filter(nodes, 0.4, 0);
 
     assertEquals(3, forwardLength(nodes.get(0)));
   }
-}
 
+  @Test
+  public void filterPreservesCallerProtectionMarkers() {
+    List<GraphNode> nodes = chain(sameWay(2), new int[][] {
+        { 0, 0 }, { 1000, 0 }, { 2000, 0 } });
+    int protectedBits = (1 << 2) | (1 << 4);
+    nodes.get(1).setBits(protectedBits);
+
+    DouglasPeuckerFilter.filter(nodes, 0.4, protectedBits);
+
+    assertEquals(3, forwardLength(nodes.get(0)));
+    assertEquals(protectedBits, nodes.get(1).getBits());
+    for (GraphNode n : nodes) {
+      n.clearBits(protectedBits);
+      assertEquals(0, n.getBits());
+    }
+  }
+}

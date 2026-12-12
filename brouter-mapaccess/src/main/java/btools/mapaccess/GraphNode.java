@@ -1,7 +1,7 @@
 package btools.mapaccess;
 
 /**
- * Container for a node.
+ * Container for a node.s
  * <p>
  * Inheriting from GraphLink is just technical inheritance
  * to keep the memory footprint of the Graph small
@@ -35,7 +35,9 @@ public class GraphNode extends GraphLink {
   public byte[] nodeDescription;
 
   /**
-   * Bit flags (see the *_BIT constants)
+   * generic 16 bits-field. Only te MSB (0x8000) is used
+   * by the map access layer as the hollow bit. The other
+   * 15 bits are free to be used by applications.
    */
   private short bits;
 
@@ -45,27 +47,11 @@ public class GraphNode extends GraphLink {
    */
   public TurnRestriction firstRestriction;
 
-  /** Flag (way property): bridge-related way bit, set at map creation. */
-  public final static int NO_BRIDGE_BIT = 1;
-  /** Flag (way property): tunnel-related way bit, set at map creation. */
-  public final static int NO_TUNNEL_BIT = 2;
-  /** Flag: the node is part of the global border of the data. */
-  public final static int BORDER_BIT = 4;
-  /** Flag: the node is a transfer node (see {@link DouglasPeuckerFilter}). */
-  public final static int TRANSFERNODE_BIT = 8;
-  /** Flag: the node is the target of a turn restriction, so it must not be dropped. */
-  public final static int TR_TARGET_BIT = 16;
-  /** Flag: the transfer node survived the Douglas-Peucker filtering. */
-  public final static int DP_SURVIVOR_BIT = 64;
-  /** Flag: only the position of the node is known, its links and data are not yet decoded. */
-  public final static int HOLLOW_BIT = 128;
-  /** Flag: the node was inserted as start position of a route by the {@link WaypointInserter}. */
-  public final static int STARTNODE_BIT = 256;
-  /** Flag: the node was inserted as end position of a route by the {@link WaypointInserter}. */
-  public final static int ENDNODE_BIT = 512;
-
   /** Elevation value for an unknown elevation. */
   public final static short NO_ELEV = Short.MIN_VALUE;
+
+  private static final int HOLLOW_BIT = 1 << 15;
+  private static final int PERSISTED_BITS_MASK = 0x7fff;
 
 
   /**
@@ -73,6 +59,7 @@ public class GraphNode extends GraphLink {
    * @return true if at least one of the bits in the mask is set
    */
   public boolean hasBits( int mask ) {
+    validateBitsMask(mask);
     return (bits & mask ) != 0;
   }
 
@@ -80,20 +67,36 @@ public class GraphNode extends GraphLink {
    * @param mask the bits to set
    */
   public void setBits( int mask ) {
+    validateBitsMask(mask);
     bits |= mask;
   }
 
   /**
-   * @return all bit flags (see the *_BIT constants)
+   * @return the lower 15 bits; the MSB is reserved for the hollow state
    */
   public int getBits() {
-    return bits;
+    return bits & PERSISTED_BITS_MASK;
+  }
+
+  private static void validateBitsMask(int mask) {
+    if ((mask & ~PERSISTED_BITS_MASK) != 0) {
+      throw new IllegalArgumentException("only the lower 15 bits are available; hollow state is managed separately");
+    }
+  }
+
+  final void setHollow() {
+    bits |= HOLLOW_BIT;
+  }
+
+  final void clearHollow() {
+    bits &= ~HOLLOW_BIT;
   }
 
   /**
    * @param mask the bits to clear
    */
   public void clearBits( int mask ) {
+    validateBitsMask(mask);
     bits &= ~mask;
   }
 
@@ -220,7 +223,7 @@ public class GraphNode extends GraphLink {
    * @return true if this is a hollow node, which means only its position is known
    */
   public final boolean isHollow() {
-    return hasBits(HOLLOW_BIT);
+    return (bits & HOLLOW_BIT) != 0;
   }
 
   /**

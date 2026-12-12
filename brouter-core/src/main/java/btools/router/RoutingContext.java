@@ -14,7 +14,7 @@ import btools.expressions.BExpressionContextNode;
 import btools.expressions.BExpressionContextWay;
 import btools.mapaccess.GraphLink;
 import btools.mapaccess.GraphNode;
-import btools.mapaccess.GraphNodeNamed;
+import btools.mapaccess.MatchedWaypoint;
 import btools.mapaccess.WaypointMatcher;
 
 public class RoutingContext {
@@ -171,7 +171,7 @@ public class RoutingContext {
    */
   public void createNogoMatcher( List<GraphNode> waypoints ) {
 
-    List<GraphNodeNamed> nogoWaypoints = new ArrayList<>();
+    List<MatchedWaypoint> nogoWaypoints = new ArrayList<>();
     if (nogopoints != null) {
       for (GraphNodeNamed nogo : nogopoints) {
         boolean goodGuy = true;
@@ -181,11 +181,14 @@ public class RoutingContext {
           }
         }
         if (goodGuy) {
-          nogoWaypoints.add(nogo);
+          MatchedWaypoint waypoint = new MatchedWaypoint();
+          waypoint.waypoint = nogo;
+          waypoint.radius = nogo.radius;
+          nogoWaypoints.add(waypoint);
         }
       }
     }
-    nogoMatcher = new WaypointMatcher(nogoWaypoints);
+    nogoMatcher = WaypointMatcher.forChecking(nogoWaypoints);
   }
 
 

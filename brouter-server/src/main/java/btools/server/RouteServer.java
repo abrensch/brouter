@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.zip.GZIPOutputStream;
 
-import btools.mapaccess.GraphNodeNamed;
+import btools.router.GraphNodeNamed;
 import btools.router.OsmTrack;
 import btools.router.ProfileCache;
 import btools.router.RoutingContext;

@@ -17,6 +17,12 @@ import btools.statcoding.BitInputStream;
  * plus the (global) bordernodes file, and an gd5 datafile is created
  */
 public class WayLinker extends ItemCutter implements ItemListener, Runnable {
+
+  // define the temporary marker bits used here (DP Filter uses 13,14)
+  private static final int BORDER_BIT = 1 << 10;
+  private static final int TR_TARGET_BIT = 1 << 11;
+  private static final int HAS_GROUND_WAY_BIT = 1 << 12;
+
   private File tmpDir;
   private String dataTilesSuffix;
   private boolean readingBorder;
@@ -203,7 +209,7 @@ public class WayLinker extends ItemCutter implements ItemListener, Runnable {
     }
 
     if (readingBorder) {
-      n.setBits( GraphNode.BORDER_BIT );
+      n.setBits(BORDER_BIT);
       borderSet.fastAdd(data.nid);
       return;
     }
@@ -248,14 +254,14 @@ public class WayLinker extends ItemCutter implements ItemListener, Runnable {
         if (r.fromLon == 0 || checkFrom) {
           r.fromLon = n1.iLon;
           r.fromLat = n1.iLat;
-          n1.setBits(GraphNode.TR_TARGET_BIT);
+          n1.setBits(TR_TARGET_BIT);
         }
       }
       if (r.toWid == w.wid) {
         if (r.toLon == 0 || !checkFrom) {
           r.toLon = n1.iLon;
           r.toLat = n1.iLat;
-          n1.setBits(GraphNode.TR_TARGET_BIT);
+          n1.setBits(TR_TARGET_BIT);
         }
       }
       tr = tr.next;
@@ -276,12 +282,9 @@ public class WayLinker extends ItemCutter implements ItemListener, Runnable {
 
     byte[] wayDescription = expCtxWay.unify(way.description);
 
-    byte wayBits = 0;
     expCtxWay.decode(wayDescription);
-    if (!expCtxWay.getBooleanLookupValue("bridge"))
-      wayBits |= GraphNode.NO_BRIDGE_BIT;
-    if (!expCtxWay.getBooleanLookupValue("tunnel"))
-      wayBits |= GraphNode.NO_TUNNEL_BIT;
+    boolean groundWay = !expCtxWay.getBooleanLookupValue("bridge")
+      && !expCtxWay.getBooleanLookupValue("tunnel");
 
     GraphNode n2 = null;
     for (int i = 0; i < way.nodes.size(); i++) {
@@ -294,7 +297,9 @@ public class WayLinker extends ItemCutter implements ItemListener, Runnable {
         n1.createLink(wayDescription,n2);
       }
       if (n2 != null) {
-        n2.setBits(wayBits);
+        if (groundWay) {
+          n2.setBits(HAS_GROUND_WAY_BIT);
+        }
       }
     }
   }
@@ -306,8 +311,19 @@ public class WayLinker extends ItemCutter implements ItemListener, Runnable {
     List<GraphNode> nodesList = ((FrozenLongMap)nodesMap).getValueList();
     nodesMap = null;
 
+    for (GraphNode n : nodesList) {
+      if (!n.hasBits(HAS_GROUND_WAY_BIT)) {
+        n.sElev = GraphNode.NO_ELEV;
+      }
+      n.clearBits(HAS_GROUND_WAY_BIT);
+    }
+
     // do Douglas Peuker elimination of too dense transfer nodes
-    DouglasPeuckerFilter.filter(nodesList, 0.4 );
+    int protectedNodeBits = BORDER_BIT | TR_TARGET_BIT;
+    DouglasPeuckerFilter.filter(nodesList, 0.4, protectedNodeBits);
+    for (GraphNode n : nodesList) {
+      n.clearBits(protectedNodeBits);
+    }
 
     long turnRestrictionsTotal = 0;
     long turnRestrictionsValid = 0;

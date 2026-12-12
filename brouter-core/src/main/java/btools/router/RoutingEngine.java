@@ -9,7 +9,6 @@ import java.util.Set;
 import btools.mapaccess.MatchedWaypoint;
 import btools.mapaccess.GraphProvider;
 import btools.mapaccess.GraphNode;
-import btools.mapaccess.GraphNodeNamed;
 
 public class RoutingEngine {
 
@@ -118,7 +117,8 @@ public class RoutingEngine {
         mwp.name = wp.name;
         matchedWaypoints.add(mwp);
       }
-      resetCache(graphProvider, false);
+
+      routingContext.expCtxWay.setDecodeForbidden(false);
       graphProvider.matchWaypointsToNodes(matchedWaypoints, routingContext.waypointCatchingRange, 1, islandNodes);
 
       try {
@@ -254,12 +254,6 @@ public class RoutingEngine {
     }
   }
 
-
-  private void resetCache(GraphProvider graphProvider, boolean detailed) {
-    routingContext.expCtxWay.setDecodeForbidden(detailed);
-    graphProvider.clean();
-  }
-
   private OsmTrack findTrack(GraphProvider graphProvider, String operationName, MatchedWaypoint startWp, MatchedWaypoint endWp, OsmTrack costCuttingTrack, OsmTrack refTrack) {
     return findTrack(graphProvider, operationName, startWp, endWp, costCuttingTrack, refTrack, 0);
   }
@@ -272,7 +266,7 @@ public class RoutingEngine {
       routingContext.createNogoMatcher(wpts2 );
 
       boolean detailed = guideTrack != null;
-      resetCache(graphProvider, detailed);
+      routingContext.expCtxWay.setDecodeForbidden(detailed);
 
       return PathFinder.findTrack(graphProvider, routingContext, guideTrack, operationName, startWp, endWp,
         costCuttingTrack, refTrack, nodeLimit, airDistanceCostFactor, maxRunningTime);

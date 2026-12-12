@@ -12,6 +12,10 @@ import java.util.List;
  */
 public final class DouglasPeuckerFilter {
 
+  private static final int TRANSFERNODE_BIT = 1 << 13;
+  private static final int DP_SURVIVOR_BIT = 1 << 14;
+  private static final int FILTER_BITS = TRANSFERNODE_BIT | DP_SURVIVOR_BIT;
+
   /**
    * A Transfer-Node has 2 links only (one forward/one reverse)
    * with the same way-tags, no node tags, no turn-restrictions,
@@ -20,9 +24,9 @@ public final class DouglasPeuckerFilter {
    * @param n the node to check
    * @return true if this is a transfer node
    */
-  private static boolean isTransferNode(GraphNode n) {
+  private static boolean isTransferNode(GraphNode n, int protectedNodeBits) {
     if (n.nodeDescription != null || n.firstRestriction != null
-        || n.hasBits(GraphNode.BORDER_BIT) || n.hasBits(GraphNode.TR_TARGET_BIT) || n.linkCount() != 2) {
+        || n.hasBits(protectedNodeBits) || n.linkCount() != 2) {
       return false;
     }
     GraphLink l1 = n.firstLink;
@@ -33,11 +37,11 @@ public final class DouglasPeuckerFilter {
     return Arrays.equals( l1.wayDescription, l2.wayDescription );
   }
 
-  private static void dropTransferNode(GraphNode n) {
+  private static void dropTransferNode(GraphNode n, int protectedNodeBits) {
     if ( n.linkCount() == 0 ) {
       return; // self-dropped (last member of a transfernode-ring)
     }
-    if ( !isTransferNode(n) ) {
+    if ( !isTransferNode(n, protectedNodeBits) ) {
       throw new RuntimeException( "not a transfer node!" );
     }
     GraphLink l1 = n.firstLink;
@@ -64,27 +68,31 @@ public final class DouglasPeuckerFilter {
    *
    * @param nodes           all nodes of the graph section to filter; the list itself is not modified,
    *                        removed nodes are just unlinked from their neighbours
-   * @param toleranceMeters the maximum distance in meters a removed node may have from the simplified geometry
+   * @param toleranceMeters  the maximum distance in meters a removed node may have from the simplified geometry
+   * @param protectedNodeBits node bits that protect a node from simplification
    */
-  public static void filter(List<GraphNode> nodes, double toleranceMeters) {
+  public static void filter(List<GraphNode> nodes, double toleranceMeters, int protectedNodeBits) {
+    if ((protectedNodeBits & (FILTER_BITS | ~0x7fff)) != 0) {
+      throw new IllegalArgumentException("invalid protected node bits: " + protectedNodeBits);
+    }
     double sqThreshold = toleranceMeters * toleranceMeters;
 
     // find the transfer-nodes
     for( GraphNode n : nodes ) {
-      if ( isTransferNode(n) ) {
-        n.setBits( GraphNode.TRANSFERNODE_BIT );
+      if ( isTransferNode(n, protectedNodeBits) ) {
+        n.setBits(TRANSFERNODE_BIT);
       }
     }
 
     // loop over network nodes and follow forward links
     for( GraphNode n : nodes ) {
-      if ( n.hasBits( GraphNode.TRANSFERNODE_BIT ) ) {
+      if ( n.hasBits(TRANSFERNODE_BIT) ) {
         continue;
       }
       GraphLink l = n.firstLink;
       while (l != null) {
         if ( !l.isReverse(n)) {
-          if ( l.getTarget(n).hasBits(GraphNode.TRANSFERNODE_BIT) ) {
+          if ( l.getTarget(n).hasBits(TRANSFERNODE_BIT) ) {
             filter( n, l, sqThreshold );
           }
         }
@@ -93,9 +101,12 @@ public final class DouglasPeuckerFilter {
     }
     // and finally drop all non-survivors
     for( GraphNode n : nodes ) {
-      if (n.hasBits(GraphNode.TRANSFERNODE_BIT) && !n.hasBits(GraphNode.DP_SURVIVOR_BIT)) {
-        dropTransferNode(n);
+      if (n.hasBits(TRANSFERNODE_BIT) && !n.hasBits(DP_SURVIVOR_BIT)) {
+        dropTransferNode(n, protectedNodeBits);
       }
+    }
+    for (GraphNode n : nodes) {
+      n.clearBits(FILTER_BITS);
     }
   }
 
@@ -109,7 +120,7 @@ public final class DouglasPeuckerFilter {
       GraphNode target = l.getTarget(n);
       nodeList.add(target);
       n = null;
-      if (target.hasBits(GraphNode.TRANSFERNODE_BIT)) {
+      if (target.hasBits(TRANSFERNODE_BIT)) {
         l = target.firstLink;
         while (l != null) {
           if (!l.isReverse(target)) {
@@ -164,7 +175,7 @@ public final class DouglasPeuckerFilter {
         filter(nodes, first, index, sqThreshold);
       }
       if (maxSqDist >= sqThreshold) {
-        nodes.get(index).setBits(GraphNode.DP_SURVIVOR_BIT);
+        nodes.get(index).setBits(DP_SURVIVOR_BIT);
       }
       if (last - index > 1) {
         filter(nodes, index, last, sqThreshold);

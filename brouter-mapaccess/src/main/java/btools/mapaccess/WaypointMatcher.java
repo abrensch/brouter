@@ -1,6 +1,5 @@
 package btools.mapaccess;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -28,29 +27,25 @@ public final class WaypointMatcher {
    * @param islandNodes ids of nodes forming islands, segments between them are ignored; may be null
    */
   public WaypointMatcher(List<MatchedWaypoint> waypoints, double maxDistance, Set<Long> islandNodes) {
-    this.waypoints = waypoints;
-    this.islandNodes = islandNodes;
-    this.update = true;
+    this(waypoints, islandNodes, true);
     for (MatchedWaypoint mwp : waypoints) {
       mwp.radius = maxDistance;
     }
   }
 
+  private WaypointMatcher(List<MatchedWaypoint> waypoints, Set<Long> islandNodes, boolean update) {
+    this.waypoints = waypoints;
+    this.islandNodes = islandNodes;
+    this.update = update;
+  }
+
   /**
-   * Check mode (e.g. nogos): each {@link GraphNodeNamed} is checked with its own radius.
+   * Creates a matcher that checks links against each waypoint's individual radius.
    *
-   * @param nogos the nogo points to check against
+   * @param waypoints points to check against; each must have its radius set
    */
-  public WaypointMatcher(List<GraphNodeNamed> nogos) {
-    this.waypoints = new ArrayList<>();
-    for (GraphNodeNamed nogo : nogos) {
-      MatchedWaypoint mwp = new MatchedWaypoint();
-      mwp.waypoint = nogo;
-      mwp.radius = nogo.radius;
-      this.waypoints.add(mwp);
-    }
-    this.islandNodes = null;
-    this.update = false;
+  public static WaypointMatcher forChecking(List<MatchedWaypoint> waypoints) {
+    return new WaypointMatcher(waypoints, null, false);
   }
 
   /**

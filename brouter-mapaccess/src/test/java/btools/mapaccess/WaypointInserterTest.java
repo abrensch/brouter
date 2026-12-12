@@ -48,10 +48,15 @@ public class WaypointInserterTest
     n2.createLink( WAY, n3 );
     n3.createLink( WAY, n4 );
 
+    // unconnected island
+    GraphNode n5 = node( 1300, 1000 );
+    GraphNode n6 = node( 1300, 500 );
+    n5.createLink( WAY, n6 );
+
     // write the nodes into a file
     File segmentDir = tmpDir.newFolder("segments" );
     new GraphFile(new File(segmentDir, "E0_N0.gd5")).createWithNodes(
-      List.of(n1, n2, n3, n4), 180000000, 90000000, 5, 160 );
+      List.of(n1, n2, n3, n4, n5, n6), 180000000, 90000000, 5, 160 );
     graphProvider = new GraphProvider( segmentDir, "gd5", null );
   }
 
@@ -68,7 +73,13 @@ public class WaypointInserterTest
   }
 
   @Test
-  public void insertWithinSnapPoints() throws IOException
+  public void crosspointIsRealNode() throws IOException
+  {
+    assertRoute( "1200,1010 -> 3000,2100", "1300,1000 2000,1000 3000,1000 3000,2000" );
+  }
+
+  @Test
+  public void insertWithSnapPoints() throws IOException
   {
     assertRoute( "900,900 -> 3100,970", "1000,1000 2000,1000 3000,1000" );
   }
@@ -105,8 +116,12 @@ public class WaypointInserterTest
     wpE.waypoint = node( lon2, lat2 );
     wpE.name = "end";
 
-    graphProvider.clean();
     graphProvider.matchWaypointsToNodes( List.of( wpS, wpE ), 1000., 1, null );
+
+    // shift the crosspoint to a real node for test crosspointIsRealNode
+    if ( lon1 == 1200 ) {
+      wpS.crossPoint = node( 1300, 1000 );
+    }
 
     // expected route: start crosspoint, n2, n3, end crosspoint
     return new SimpleDijkstra( graphProvider, wpS, wpE ).getRoute();

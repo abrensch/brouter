@@ -44,6 +44,49 @@ public class GraphNavigationTest {
     serializeDeserializeRing( 100 );
   }
 
+  @Test
+  public void serializeDeserializeNodeBits() throws IOException {
+    GraphNode start = createRing(2);
+    start.setBits(0x20 | 0x100);
+    start.setHollow();
+
+    File segmentDir = tmpDir.newFolder("segments-bits");
+    new GraphFile(new File(segmentDir, "E0_N0.gd5")).createWithNodes(
+      navigateRing(start, false, false, null), 180000000, 90000000, 5, 160);
+
+    try (GraphProvider graphProvider = new GraphProvider(segmentDir, "gd5", null)) {
+      GraphNode decoded = graphProvider.getGraphNode(start);
+      graphProvider.expandNode(decoded);
+      assertEquals(0x20 | 0x100, decoded.getBits());
+    }
+  }
+
+  @Test
+  public void hollowStateIsSeparateFromBits() {
+    GraphNode node = node(0, 0);
+    assertEquals(0, node.getBits());
+    node.setHollow();
+    assertEquals(0, node.getBits());
+    assertEquals(true, node.isHollow());
+    node.clearHollow();
+    assertEquals(false, node.isHollow());
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void setBitsRejectsReservedHollowBit() {
+    node(0, 0).setBits(1 << 15);
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void hasBitsRejectsReservedHollowBit() {
+    node(0, 0).hasBits(1 << 15);
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void clearBitsRejectsReservedHollowBit() {
+    node(0, 0).clearBits(1 << 15);
+  }
+
   private void serializeDeserializeRing(int nodeCount) throws IOException
   {
     GraphNode start = createRing(nodeCount);

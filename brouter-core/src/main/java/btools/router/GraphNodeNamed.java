@@ -1,4 +1,6 @@
-package btools.mapaccess;
+package btools.router;
+
+import btools.mapaccess.GraphNode;
 
 /**
  * A node with a name and a radius, used for waypoints and nogo areas.
@@ -34,4 +36,3 @@ public class GraphNodeNamed extends GraphNode {
   }
 
 }
-

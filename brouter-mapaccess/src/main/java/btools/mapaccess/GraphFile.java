@@ -5,11 +5,12 @@ import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.SortedMap;
+import java.util.TreeMap;
+
 import btools.statcoding.BitInputStream;
 import btools.statcoding.BitOutputStream;
 import btools.statcoding.Crc64;
-import btools.statcoding.PrefixedBitInputStream;
-import btools.statcoding.PrefixedBitOutputStream;
 import btools.statcoding.codecs.AdaptiveDiffDecoder;
 import btools.statcoding.codecs.AdaptiveDiffEncoder;
 /**
@@ -22,17 +23,15 @@ import btools.statcoding.codecs.AdaptiveDiffEncoder;
  * <p>
  * File layout:
  * <ol>
- * <li>the header: magic word, position/size of the tile index, then a versioned block (PrefixedBitOutputStream) with geometry
- * (iLonBase, iLatBase, divisor, tileSize), map-snapshot-time, lookup major/minor version)
- * Fields may be appended to the versioned block in later minor versions.
+ * <li>the header: magic word and header size (fixed-width), then the body (position/size of the tile index,
+ * geometry (iLonBase, iLatBase, extent, divisor), meta data), followed by a CRC over the whole header.
+ * It is written twice: first with dummy tile index data, finally (same size) with the real values.
  * <li>the tiles, each followed by a CRC</li>
  * <li>the tile index, followed by a CRC</li>
  * </ol>
  */
 public final class GraphFile {
-  private static final int MAGIC = 0x52443502; // "RD5" + format generation
-  private static final long HEADER_MAJOR_VERSION = 1;
-  private static final long HEADER_MINOR_VERSION = 1;
+  private static final int MAGIC = 0x52443503; // "RD5" + format generation
   private final File file;
   private RandomAccessFile is;
   private long[] tileIndex;
@@ -41,12 +40,16 @@ public final class GraphFile {
   private int iLatBase;
   private int divisor;
   private int tileSize;
+  private int extent;
+
+  // any metadata the producer wants to write into the file header
+  private Map<String,String> metaData;
 
   /** upper bound for the tiles per axis (the tile index has divisor^2 entries) */
   public static final int MAX_DIVISOR = 4096;
-  /** upper bound for the tile size: tile-local coordinates are interleaved into a positive 63-bit long,
-   * so 2^30 is safely within range. The former 16-bit limit does not apply anymore. */
-  public static final int MAX_TILE_SIZE = 1 << 30;
+
+  /** upper bound for the tile size is one world one tile */
+  public static final int MAX_TILE_SIZE = 360000000;
 
   /**
    * @return the tile size in micro-degrees (edge tiles may be smaller if the file extent is not a multiple)
@@ -55,78 +58,67 @@ public final class GraphFile {
     return tileSize;
   }
 
-  static void validateGeometry(int divisor, int tileSize) {
+  public void setMetaData( Map<String, String> metaData )
+  {
+    this.metaData = metaData;
+  }
+
+  public Map<String, String> getMetaData() {
+    return metaData;
+  }
+
+  /**
+   * Validates the geometry and, only if valid, stores it in the member variables.
+   *
+   * @throws IllegalArgumentException if the geometry is invalid
+   */
+  private void validateGeometry(int iLonBase, int iLatBase, long extent, int divisor) {
+
+    // a non-positive tile size (from invalid degrees or divisor) is rejected
+    int tileSize = extent > 0L && extent <= 360000000L && divisor > 0 ? (int) ((extent + divisor - 1) / divisor) : 0;
+
     if (divisor <= 0 || divisor > MAX_DIVISOR || tileSize <= 0 || tileSize > MAX_TILE_SIZE) {
       throw new IllegalArgumentException("invalid tile geometry: divisor=" + divisor + " tileSize=" + tileSize);
     }
+    this.iLonBase = iLonBase;
+    this.iLatBase = iLatBase;
+    this.divisor = divisor;
+    this.tileSize = tileSize;
+    this.extent = (int)extent;
   }
-  // header placeholders, not yet used
-  private long mapSnapshotTime;
-  private int lookupMajorVersion;
-  private int lookupMinorVersion;
+
+  /** upper bound for the header size, to reject corrupt files early */
+  private static final int MAX_HEADER_SIZE = 1 << 24;
+
   /**
-   * @return the map snapshot time stored in the file header (reserved, not yet used)
+   * Creates the header: magic word and total header size (both fixed-width, at the very start),
+   * followed by the body (tile index position/size, geometry, meta data) and a CRC over everything before it.
+   * The size does not depend on the tile index position/size (fixed-width fields), so the header
+   * can first be written with dummy values and later be replaced by the final one.
    */
-  public long getMapSnapshotTime() {
-    return mapSnapshotTime;
-  }
-  /**
-   * @param mapSnapshotTime the map snapshot time to store in the header when creating a file
-   */
-  public void setMapSnapshotTime(long mapSnapshotTime) {
-    this.mapSnapshotTime = mapSnapshotTime;
-  }
-  /**
-   * @return the major version of the lookup data stored in the file header (reserved, not yet used)
-   */
-  public int getLookupMajorVersion() {
-    return lookupMajorVersion;
-  }
-  /**
-   * @return the minor version of the lookup data stored in the file header (reserved, not yet used)
-   */
-  public int getLookupMinorVersion() {
-    return lookupMinorVersion;
-  }
-  /**
-   * @param major the major lookup version to store in the header when creating a file
-   * @param minor the minor lookup version to store in the header when creating a file
-   */
-  public void setLookupVersion(int major, int minor) {
-    this.lookupMajorVersion = major;
-    this.lookupMinorVersion = minor;
-  }
-  private void writeHeader(BitOutputStream bos) throws IOException {
-    try (PrefixedBitOutputStream pos = new PrefixedBitOutputStream(bos, HEADER_MAJOR_VERSION, HEADER_MINOR_VERSION)) {
-      pos.writeInt(iLonBase);
-      pos.writeInt(iLatBase);
-      pos.writeInt(divisor);
-      pos.writeInt(tileSize);
-      pos.writeLong(mapSnapshotTime);
-      pos.writeInt(lookupMajorVersion);
-      pos.writeInt(lookupMinorVersion);
+  private byte[] writeHeader(long tileIndexStart, int tileIndexSize) throws IOException {
+    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+    try (BitOutputStream bos = new BitOutputStream(baos)) {
+      bos.startCRC();
+      bos.writeLong(tileIndexStart);
+      bos.writeInt(tileIndexSize);
+      bos.writeInt(iLonBase);
+      bos.writeInt(iLatBase);
+      bos.writeInt(extent);
+      bos.writeInt(divisor);
+
+      TreeMap<String,String> meta = new TreeMap<>();
+      if ( metaData != null ) {
+        meta.putAll( metaData );
+      }
+      bos.encodeVarBytes(meta.size());
+      for (Map.Entry<String, String> entry : meta.entrySet()) {
+        bos.writeUTF(entry.getKey());
+        bos.writeUTF(entry.getValue());
+      }
+      bos.writeLong(bos.finishCRC());
     }
-  }
-  /**
-   * Reads the header from the given stream.
-   */
-  private void readHeader(BitInputStream bis) throws IOException {
-    // throws if the major version is newer than we know
-    PrefixedBitInputStream pis = new PrefixedBitInputStream(bis, HEADER_MAJOR_VERSION);
-    iLonBase = pis.readInt();
-    iLatBase = pis.readInt();
-    int div = pis.readInt();
-    int tile = pis.readInt();
-    mapSnapshotTime = pis.readLong();
-    lookupMajorVersion = pis.readInt();
-    lookupMinorVersion = pis.readInt();
-    try {
-      validateGeometry(div, tile);
-    } catch (IllegalArgumentException e) {
-      throw new IOException(e.getMessage() + " in " + file, e);
-    }
-    divisor = div;
-    tileSize = tile;
+    return baos.toByteArray();
   }
 
   /**
@@ -152,19 +144,36 @@ public final class GraphFile {
    * @throws IllegalArgumentException if the file is not a BRouter data file
    */
   public void openForReading() throws IOException {
-    long tileIndexStart;
-    int tileIndexSize;
-    try (BitInputStream bis = new BitInputStream(new BufferedInputStream(new FileInputStream(file)))) {
-      if (bis.readInt() != MAGIC) {
-        throw new IllegalArgumentException("this is not a BRouter data file");
-      }
-      tileIndexStart = bis.readLong();
-      tileIndexSize = bis.readInt();
-      readHeader(bis);
-    }
     is = new RandomAccessFile(file, "r");
     try
     {
+      if (is.readInt() != MAGIC) {
+        throw new IllegalArgumentException("this is not a graph data file");
+      }
+      int headerSize = is.readInt();
+      if (headerSize < 16 || headerSize > MAX_HEADER_SIZE) {
+        throw new IOException("invalid header size in " + file);
+      }
+      byte[] headerData = getDataFromFile( 8, headerSize, "header-data" );
+
+      long tileIndexStart;
+      int tileIndexSize;
+      try ( BitInputStream bis = new BitInputStream(new ByteArrayInputStream(headerData))) {
+        tileIndexStart = bis.readLong();
+        tileIndexSize = bis.readInt();
+        int lonBase = bis.readInt();
+        int latBase = bis.readInt();
+        long extent = bis.readInt();
+        int divisor = bis.readInt();
+
+        long metaSize = bis.decodeVarBytes();
+        metaData = new TreeMap<>();
+        for (long i = 0; i < metaSize; i++) {
+          metaData.put( bis.readUTF(), bis.readUTF() );
+        }
+        validateGeometry(lonBase, latBase, extent, divisor);
+      }
+
       int nCaches = divisor * divisor;
       long[] index = new long[nCaches + 1];
       byte[] ab = getDataFromFile( tileIndexStart, tileIndexSize, "index-data" );
@@ -202,19 +211,7 @@ public final class GraphFile {
    * @throws IllegalArgumentException if the geometry is invalid or a node is out of the bounds of the file
    */
   public void createWithNodes(List<GraphNode> nodes, int iLonBase, int iLatBase, int degrees, int divisor) throws IOException {
-    if (degrees <= 0 || degrees > 360) {
-      throw new IllegalArgumentException("invalid degrees: " + degrees);
-    }
-    int extent = degrees * 1000000;
-    if (divisor <= 0) {
-      throw new IllegalArgumentException("invalid divisor: " + divisor);
-    }
-    int tile = (int) Math.min(Integer.MAX_VALUE, ((long) extent + divisor - 1) / divisor);
-    validateGeometry(divisor, tile);
-    this.iLonBase = iLonBase;
-    this.iLatBase = iLatBase;
-    this.divisor = divisor;
-    this.tileSize = tile;
+    validateGeometry(iLonBase, iLatBase, degrees*1000000L, divisor);
     int nTiles = divisor * divisor;
     // sort the nodes in sub-lists for the tiles...
     List<ArrayList<GraphNode>> subs = new ArrayList<>(nTiles);
@@ -241,15 +238,21 @@ public final class GraphFile {
     tileIndex= new long[nTiles + 1];
     long tileIndexStart;
     int tileIndexSize;
+    int headerSize;
     // ... and write them to a file
     try (BitOutputStream bos = new BitOutputStream(new BufferedOutputStream(new FileOutputStream(file)))) {
+      // dummy tile index position/size, the header is replaced at the end
       bos.writeInt(MAGIC);
-      bos.writeLong(0L); // dummy, replaced later with the real tile index position
-      bos.writeInt(0);
-      bos.startCRC();
-      writeHeader(bos);
-      bos.writeLong(bos.finishCRC());
-      tileIndex[0] = bos.getBitPosition() >> 3;
+      bos.writeInt(0); // dummy header size
+      byte[] dummyHeader = writeHeader(0L, 0);
+      headerSize = dummyHeader.length;
+      if (headerSize < 16 || headerSize > MAX_HEADER_SIZE) {
+        throw new IOException("invalid header size in " + file);
+      }
+
+      bos.write(dummyHeader);
+
+      tileIndex[0] = headerSize+8;
       for (int si = 0; si < nTiles; si++) {
         List<GraphNode> subList = subs.get(si);
         if (subList != null && !subList.isEmpty()) {
@@ -273,11 +276,15 @@ public final class GraphFile {
       bos.writeLong(bos.finishCRC());
       tileIndexSize = (int)((bos.getBitPosition() >> 3) - tileIndexStart);
     }
-    // reopen random access to the tile index location
+    // reopen random access to replace the header
+    byte[] header = writeHeader(tileIndexStart, tileIndexSize);
+    if (header.length != headerSize) {
+      throw new IllegalStateException("header size changed: " + headerSize + " -> " + header.length);
+    }
     try (RandomAccessFile ra = new RandomAccessFile(file, "rw")) {
       ra.writeInt(MAGIC);
-      ra.writeLong(tileIndexStart);
-      ra.writeInt(tileIndexSize);
+      ra.writeInt(headerSize); // real header size
+      ra.write(header); // header with correct tile index data
     }
   }
 
