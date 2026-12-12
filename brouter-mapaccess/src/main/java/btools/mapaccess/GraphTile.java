@@ -169,9 +169,8 @@ public final class GraphTile {
               sourceNode.createLink(wayDescription, targetNode);
             }
           }
-          // sourceNode belongs to this tile, so only the target can still be hollow
           if (waypointMatcher != null) {
-            waypointMatcher.matchDecodedLink(sourceNode, targetNode);
+            waypointMatcher.match(sourceNode, targetNode);
           }
         }
       }  // ... loop over links

@@ -57,23 +57,6 @@ public final class WaypointMatcher {
   }
 
   /**
-   * Called by the decoder for each routable link of a decoded tile.
-   * Every link is a straight line between its two nodes, so a link to a hollow
-   * target (in a tile not decoded yet) is matched as well, as its geometry is fully known.
-   * This way a link is found if at least one of its ends is in a decoded tile.
-   * Links to hollow targets rejected by the hollow target filter are ignored.
-   *
-   * @param source the node of the decoded tile
-   * @param target the other node of the link, may be hollow
-   */
-  void matchDecodedLink(GraphNode source, GraphNode target) {
-    if (target.isHollow() && hollowTargetFilter != null && !hollowTargetFilter.test(target)) {
-      return;
-    }
-    match(source, target);
-  }
-
-  /**
    * Matching mode: checks the segment start-&gt;target against all waypoints and,
    * on a better match, updates the corresponding {@link MatchedWaypoint}.
    * Segments that are part of an island are ignored.
@@ -87,6 +70,15 @@ public final class WaypointMatcher {
    * matched at least one waypoint
    */
   public double match(GraphNode start, GraphNode target) {
+    if ( hollowTargetFilter != null ) {
+      if (start.isHollow() && !hollowTargetFilter.test(start)) {
+        return 0.;
+      }
+      if (target.isHollow() && !hollowTargetFilter.test(target)) {
+        return 0.;
+      }
+    }
+
     if (islandNodes != null && !islandNodes.isEmpty()
       && islandNodes.contains(start.getIdFromPos())
       && islandNodes.contains(target.getIdFromPos())) {
