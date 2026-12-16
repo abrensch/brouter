@@ -445,7 +445,12 @@ public class RoutingEngine extends Thread {
         if (minIdx == t.nodes.size() - 1) {
           otherIdx = minIdx - 1;
         } else {
-          otherIdx = minIdx + 1;
+          if (listOne.get(0).crosspoint.calcDistance(t.nodes.get(minIdx+1)) <
+            listOne.get(0).crosspoint.calcDistance(t.nodes.get(minIdx == 0 ? minIdx : minIdx - 1))) {
+            otherIdx = minIdx + 1;
+          } else {
+            otherIdx = (minIdx == 0 ? minIdx : minIdx - 1);
+          }
         }
         int otherdist = t.nodes.get(otherIdx).calcDistance(listOne.get(0).crosspoint);
         int minSElev = t.nodes.get(minIdx).getSElev();
@@ -457,7 +462,7 @@ public class RoutingEngine extends Thread {
 
         OsmNodeNamed n = new OsmNodeNamed(listOne.get(0).crosspoint);
         n.name = wpt1.name;
-        n.selev = minIdx != -1 ? (short) (minSElev + (int) diff) : Short.MIN_VALUE;
+        n.selev = minIdx != -1 ? (short) (minSElev + (int) (diff < 0 ? diff - 0.5 : diff + 0.5)) : Short.MIN_VALUE;
         if (engineMode == BROUTER_ENGINEMODE_GETINFO) {
           n.nodeDescription = (start1 != null && start1.firstlink != null ? start1.firstlink.descriptionBitmap : null);
           t.pois.add(n);

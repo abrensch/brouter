@@ -240,10 +240,14 @@ public class OsmCutter extends MapCreatorBase {
     if (network == null) network = "";
     String state = r.getTag("state");
     if (state == null) state = "";
+    String chw = r.getTag("cycle_highway");
+    if (chw == null) chw = "";
+    else chw = "cycle_highway=" + chw;
     writeId(cyclewayDos, r.rid);
     cyclewayDos.writeUTF(route);
     cyclewayDos.writeUTF(network);
     cyclewayDos.writeUTF(state);
+    cyclewayDos.writeUTF(chw);
     for (int i = 0; i < r.ways.size(); i++) {
       long wid = r.ways.get(i);
       writeId(cyclewayDos, wid);
