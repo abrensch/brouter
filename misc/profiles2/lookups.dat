@@ -116,6 +116,10 @@ maxspeed;0000083989 25 15_mph 15mph
 maxspeed;0000204646 65 40_mph 40mph
 maxspeed;0000134522 105 65_mph 65mph
 
+maxheight;0000122129 default none
+maxheight;0000018084 below_default
+maxheight;0000000001 *
+
 service;0001433919 parking_aisle
 service;0001305879 driveway driveway2
 service;0000382788 alley
@@ -1106,6 +1110,10 @@ surface;0000000001 unpaved compacted gravel grass ground
 
 ford;0000037927 yes
 ford;0000000310 stepping_stones
+
+maxheight;0000122129 default none
+maxheight;0000018084 below_default
+maxheight;0000000001 *
 
 direction;0000274642 forward
 direction;0000249637 backward
