@@ -2,7 +2,7 @@
 
 (ZIP-Archives including APK, readme + profiles)
 
-### [brouter-1.7.11.zip](../brouter_bin/brouter-1.7.11.zip) (current revision, xx.xx.2026)
+### [brouter-1.7.11.zip](../brouter_bin/brouter-1.7.11.zip) (current revision, 18.12.2026)
 
 Android
 
