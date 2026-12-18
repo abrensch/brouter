@@ -99,6 +99,12 @@ Segments files from the whole planet are generated weekly at
 You can download one or more segments files, covering the area of the planet
 you want to route, into the `misc/segments4` directory.
 
+Please use the sync client like this:
+```
+> java -jar brouter-sync.jar ./segments4 ./profiles2 all
+```
+For more please have a [look here](https://github.com/abrensch/brouter/blob/master/docs/users/download_segments.md).
+
 #### Generate your own segments files
 
 You can also generate the segments files you need directly from a planet dump
