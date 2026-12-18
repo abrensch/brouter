@@ -140,6 +140,9 @@ public final class DirectWeaver extends ByteDataWriter {
               matcher.transferNode(ilontarget - dlon_remaining, ilattarget - dlat_remaining);
           }
           if (matcher != null) matcher.end();
+        } else if (waypointMatcher != null && wayTags != null && wayTags.accessType >= 2) {
+          // the geometry is stored with the forward link in the neighbouring cell: give a hint
+          waypointMatcher.reverseLink(ilon, ilat, linklon, linklat);
         }
 
         if (wayTags != null) {
