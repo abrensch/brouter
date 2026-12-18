@@ -69,6 +69,8 @@ public class RelationMerger extends MapCreatorBase {
         String route = dis.readUTF();
         String network = dis.readUTF();
         String state = dis.readUTF();
+        String chw = dis.readUTF();
+
         int value = "proposed".equals(state) ? 3 : 2; // 2=yes, 3=proposed
 
         String tagname = "route_" + route + "_" + network;
@@ -85,17 +87,19 @@ public class RelationMerger extends MapCreatorBase {
 
         List<String> tmpRouteTagList = null;
         for (String[] tag: extraRelationTags) {
-          int nameIdx = expctxCheck.getLookupNameIdx(tag[0]);
-          if (nameIdx >= 0 && value == 2) { // value for route is not proposed
-            int valueIdx = expctxCheck.getLookupValueIdx(nameIdx, tag[1]);
-            if (valueIdx > 1) {
-              String newTag = tag[0] + "_" + valueIdx;
-              if (routeTagSets == null) {
-                routeTagSets = new HashMap<>();
-                routeTagSets.put(newTag, new CompactLongSet());
+          if (chw.startsWith(tag[0]) && chw.endsWith(tag[1])) {
+            int nameIdx = expctxCheck.getLookupNameIdx(tag[0]);
+            if (nameIdx >= 0 && value == 2) { // value for route is not proposed
+              int valueIdx = expctxCheck.getLookupValueIdx(nameIdx, tag[1]);
+              if (valueIdx > 1) {
+                String newTag = tag[0] + "_" + valueIdx;
+                if (routeTagSets == null) {
+                  routeTagSets = new HashMap<>();
+                  routeTagSets.put(newTag, new CompactLongSet());
+                }
+                if (tmpRouteTagList == null) tmpRouteTagList = new ArrayList<>();
+                tmpRouteTagList.add(newTag);
               }
-              if (tmpRouteTagList == null) tmpRouteTagList = new ArrayList<>();
-              tmpRouteTagList.add(newTag);
             }
           }
         }
@@ -125,6 +129,13 @@ public class RelationMerger extends MapCreatorBase {
       CompactLongSet routeset = new FrozenLongSet(routesets.get(key));
       routesets.put(key, routeset);
       System.out.println("marked " + routeset.size() + " routes for key: " + key);
+    }
+    if (routeTagSets != null) {
+      for (String key : routeTagSets.keySet()) {
+        CompactLongSet routeset = new FrozenLongSet(routeTagSets.get(key));
+        routeTagSets.put(key, routeset);
+        System.out.println("extra key " + routeset.size() + " routes for key: " + key);
+      }
     }
   }
 
