@@ -21,9 +21,7 @@ public class BRouter {
 
         queryString = URLDecoder.decode(queryString, "ISO-8859-1");
 
-        int lonIdx = queryString.indexOf("lonlats=");
-        int sepIdx = queryString.indexOf("&", lonIdx);
-        String lonlats = queryString.substring(lonIdx + 8, sepIdx);
+        String lonlats = extractLonlats(queryString);
 
         RoutingContext rc = new RoutingContext();
         RoutingParamCollector routingParamCollector = new RoutingParamCollector();
@@ -116,4 +114,17 @@ public class BRouter {
   }
 
 
+
+  static String extractLonlats(String queryString) {
+    int lonIdx = queryString.indexOf("lonlats=");
+    if (lonIdx < 0) {
+      throw new IllegalArgumentException("missing lonlats parameter");
+    }
+    int start = lonIdx + 8;
+    int sepIdx = queryString.indexOf('&', start);
+    if (sepIdx < 0) {
+      sepIdx = queryString.length();
+    }
+    return queryString.substring(start, sepIdx);
+  }
 }
