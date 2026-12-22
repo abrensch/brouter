@@ -67,10 +67,10 @@ assign   turnInstructionCatchingRange  20 # V1.8.5 / default=40, but foot paths 
 
 
 # as initial point, considered flat speed 4 km/h, climbing speed 600 m /h
-assign   uphillcostvalue      7
-assign   uphillcutoffvalue      3
-assign   downhillcutoffvalue  3
-assign   downhillcostvalue    7
+assign   uphillcostvalue       = 7 # %uphillcostvalue% | Cost for going uphill | number
+assign   uphillcutoffvalue    = 3 # %uphillcutoffvalue% | Uphill gradient cutoff (%) | number
+assign   downhillcutoffvalue  = 3 # %downhillcutoffvalue% | Downhill gradient cutoff (%) | number
+assign   downhillcostvalue    = 7 # %downhillcostvalue% | Cost for going downhill | number
 
 #internal parameters
 assign   Offroad_hillcostfactor   multiply -0.3333 ( max -3.0 ( multiply -1.0 ( max 0.0 Offroad_factor ) ) )
