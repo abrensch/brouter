@@ -21,7 +21,7 @@ public final class Rd5Download {
 
   final public static String version = Rd5Download.class.getPackage().getImplementationVersion();
 
-  final static boolean DEBUG = false;
+  final static boolean DEBUG = true;
 
   private static final String SEGMENT_DIFF_SUFFIX = ".df5";
   private static final String SEGMENT_SUFFIX = ".rd5";
@@ -248,6 +248,10 @@ public final class Rd5Download {
             throw new IOException("Failed to download & apply delta update", e);
           } finally {
             tmpDeltaFile.delete();
+          }
+        } else {
+          if (tmpSegmentFile.exists()) {
+            tmpSegmentFile.delete();
           }
         }
       } else {
