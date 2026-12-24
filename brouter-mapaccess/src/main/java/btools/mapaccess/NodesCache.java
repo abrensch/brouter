@@ -15,6 +15,7 @@ import btools.codec.DataBuffers;
 import btools.codec.MicroCache;
 import btools.codec.WaypointMatcher;
 import btools.expressions.BExpressionContextWay;
+import btools.util.RandomAccessInput;
 
 public final class NodesCache {
 
@@ -23,8 +24,7 @@ public final class NodesCache {
   private int MAX_DYNAMIC_CATCHES = 20; // used with RoutingEngiine MAX_DYNAMIC_RANGE = 60000m
 
 
-  private File segmentDir;
-  private File secondarySegmentsDir = null;
+  private final SegmentProvider segmentProvider;
 
   public OsmNodesMap nodesMap;
   private BExpressionContextWay expCtxWay;
@@ -62,8 +62,12 @@ public final class NodesCache {
   }
 
   public NodesCache(File segmentDir, BExpressionContextWay ctxWay, boolean forceSecondaryData, long maxmem, NodesCache oldCache, boolean detailed) {
+    this(new DirectorySegmentProvider(segmentDir), ctxWay, forceSecondaryData, maxmem, oldCache, detailed);
+  }
+
+  public NodesCache(SegmentProvider segmentProvider, BExpressionContextWay ctxWay, boolean forceSecondaryData, long maxmem, NodesCache oldCache, boolean detailed) {
     this.maxmemtiles = maxmem / 8;
-    this.segmentDir = segmentDir;
+    this.segmentProvider = segmentProvider;
     this.nodesMap = new OsmNodesMap();
     this.nodesMap.maxmem = (2L * maxmem) / 3L;
     this.expCtxWay = ctxWay;
@@ -79,13 +83,9 @@ public final class NodesCache {
     first_file_access_failed = false;
     first_file_access_name = null;
 
-    if (!this.segmentDir.isDirectory())
-      throw new RuntimeException("segment directory " + segmentDir.getAbsolutePath() + " does not exist");
-
     if (oldCache != null) {
       fileCache = oldCache.fileCache;
       dataBuffers = oldCache.dataBuffers;
-      secondarySegmentsDir = oldCache.secondarySegmentsDir;
 
       // re-use old, virgin caches (if same detail-mode)
       if (oldCache.detailed == detailed) {
@@ -104,7 +104,6 @@ public final class NodesCache {
       fileCache = new HashMap<>(4);
       fileRows = new OsmFile[180][];
       dataBuffers = new DataBuffers();
-      secondarySegmentsDir = StorageConfigHelper.getSecondarySegmentDir(segmentDir);
     }
     ghostSum = cacheSum;
   }
@@ -385,22 +384,9 @@ public final class NodesCache {
 
     PhysicalFile ra = null;
     if (!fileCache.containsKey(filenameBase)) {
-      File f = null;
-      if (!forceSecondaryData) {
-        File primary = new File(segmentDir, filenameBase + ".rd5");
-        if (primary.exists()) {
-          f = primary;
-        }
-      }
-      if (f == null) {
-        File secondary = new File(secondarySegmentsDir, filenameBase + ".rd5");
-        if (secondary.exists()) {
-          f = secondary;
-        }
-      }
-      if (f != null) {
-        currentFileName = f.getName();
-        ra = new PhysicalFile(f, dataBuffers, lookupVersion, lookupMinorVersion);
+      RandomAccessInput input = segmentProvider.openSegment(currentFileName, forceSecondaryData);
+      if (input != null) {
+        ra = new PhysicalFile(currentFileName, input, dataBuffers, lookupVersion, lookupMinorVersion);
       }
       fileCache.put(filenameBase, ra);
     }

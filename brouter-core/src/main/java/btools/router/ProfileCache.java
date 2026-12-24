@@ -6,19 +6,24 @@
 package btools.router;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 
 import btools.expressions.BExpressionContextNode;
 import btools.expressions.BExpressionContextWay;
 import btools.expressions.BExpressionMetaData;
+import btools.expressions.DirectoryProfileProvider;
+import btools.expressions.ProfileProvider;
 
 public final class ProfileCache {
 
-  private static File lastLookupFile;
+  private static ProfileProvider lastLookupProvider;
   private static long lastLookupTimestamp;
 
   private BExpressionContextWay expctxWay;
   private BExpressionContextNode expctxNode;
-  private File lastProfileFile;
+  private ProfileProvider lastProfileProvider;
+  private String lastProfileFile;
   private long lastProfileTimestamp;
   private boolean profilesBusy;
   private long lastUseTime;
@@ -31,28 +36,32 @@ public final class ProfileCache {
   }
 
   public static synchronized boolean parseProfile(RoutingContext rc) {
-    String profileBaseDir = System.getProperty("profileBaseDir");
-    File profileDir;
-    File profileFile;
-    if (profileBaseDir == null) {
-      profileDir = new File(rc.localFunction).getParentFile();
-      profileFile = new File(rc.localFunction);
-    } else {
-      profileDir = new File(profileBaseDir);
-      profileFile = new File(profileDir, rc.localFunction + ".brf");
+    ProfileProvider provider = rc.profileProvider;
+    String profileFile = rc.localFunction;
+    if (provider == null) {
+      String profileBaseDir = System.getProperty("profileBaseDir");
+      if (profileBaseDir == null) {
+        File f = new File(rc.localFunction);
+        provider = new DirectoryProfileProvider(f.getParentFile());
+        profileFile = f.getName();
+      } else {
+        // the profile may reside in a subfolder, the lookup table is always in the base folder
+        provider = new DirectoryProfileProvider(new File(profileBaseDir));
+        profileFile = rc.localFunction + ".brf";
+      }
     }
 
-    rc.profileTimestamp = profileFile.lastModified() + rc.getKeyValueChecksum() << 24;
-    File lookupFile = new File(profileDir, "lookups.dat");
+    rc.profileTimestamp = provider.lastModified(profileFile) + rc.getKeyValueChecksum() << 24;
+    long lookupTimestamp = provider.lastModified(ProfileProvider.LOOKUPS);
 
     // invalidate cache at lookup-table update
-    if (!(lookupFile.equals(lastLookupFile) && lookupFile.lastModified() == lastLookupTimestamp)) {
-      if (lastLookupFile != null) {
+    if (!(provider.equals(lastLookupProvider) && lookupTimestamp == lastLookupTimestamp)) {
+      if (lastLookupProvider != null) {
         System.out.println("******** invalidating profile-cache after lookup-file update ******** ");
       }
       apc = new ProfileCache[apc.length];
-      lastLookupFile = lookupFile;
-      lastLookupTimestamp = lookupFile.lastModified();
+      lastLookupProvider = provider;
+      lastLookupTimestamp = lookupTimestamp;
     }
 
     ProfileCache lru = null;
@@ -63,7 +72,7 @@ public final class ProfileCache {
       ProfileCache pc = apc[i];
 
       if (pc != null) {
-        if ((!pc.profilesBusy) && profileFile.equals(pc.lastProfileFile)) {
+        if ((!pc.profilesBusy) && profileFile.equals(pc.lastProfileFile) && provider.equals(pc.lastProfileProvider)) {
           if (rc.profileTimestamp == pc.lastProfileTimestamp) {
             rc.expctxWay = pc.expctxWay;
             rc.expctxNode = pc.expctxNode;
@@ -89,10 +98,16 @@ public final class ProfileCache {
     rc.expctxNode = new BExpressionContextNode(0, meta);
     rc.expctxNode.setForeignContext(rc.expctxWay);
 
-    meta.readMetaData(new File(profileDir, "lookups.dat"));
+    try {
+      InputStream lookups = provider.open(ProfileProvider.LOOKUPS);
+      if (lookups == null) throw new IllegalArgumentException(ProfileProvider.LOOKUPS + " does not exist");
+      meta.readMetaData(lookups);
+    } catch (IOException e) {
+      throw new RuntimeException(e);
+    }
 
-    rc.expctxWay.parseFile(profileFile, "global", rc.keyValues);
-    rc.expctxNode.parseFile(profileFile, "global", rc.keyValues);
+    rc.expctxWay.parseFile(provider, profileFile, "global", rc.keyValues);
+    rc.expctxNode.parseFile(provider, profileFile, "global", rc.keyValues);
 
     rc.readGlobalConfig();
 
@@ -115,6 +130,7 @@ public final class ProfileCache {
     }
 
     lru.lastProfileTimestamp = rc.profileTimestamp;
+    lru.lastProfileProvider = provider;
     lru.lastProfileFile = profileFile;
     lru.expctxWay = rc.expctxWay;
     lru.expctxNode = rc.expctxNode;

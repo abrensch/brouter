@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.SortedSet;
 import java.util.TreeSet;
 
+import btools.mapaccess.DirectorySegmentProvider;
 import btools.mapaccess.MatchedWaypoint;
 import btools.mapaccess.NodesCache;
 import btools.mapaccess.OsmLink;
@@ -23,6 +24,7 @@ import btools.mapaccess.OsmLinkHolder;
 import btools.mapaccess.OsmNode;
 import btools.mapaccess.OsmNodePairSet;
 import btools.mapaccess.OsmPos;
+import btools.mapaccess.SegmentProvider;
 import btools.util.CheapAngleMeter;
 import btools.util.CheapRuler;
 import btools.util.CompactLongMap;
@@ -68,7 +70,7 @@ public class RoutingEngine extends Thread {
 
   private volatile boolean terminated;
 
-  protected File segmentDir;
+  protected SegmentProvider segmentProvider;
   private String outfileBase;
   private String logfileBase;
   private boolean infoLogEnabled;
@@ -101,7 +103,12 @@ public class RoutingEngine extends Thread {
 
   public RoutingEngine(String outfileBase, String logfileBase, File segmentDir,
                        List<OsmNodeNamed> waypoints, RoutingContext rc, int engineMode) {
-    this.segmentDir = segmentDir;
+    this(outfileBase, logfileBase, segmentDir == null ? null : new DirectorySegmentProvider(segmentDir), waypoints, rc, engineMode);
+  }
+
+  public RoutingEngine(String outfileBase, String logfileBase, SegmentProvider segmentProvider,
+                       List<OsmNodeNamed> waypoints, RoutingContext rc, int engineMode) {
+    this.segmentProvider = segmentProvider;
     this.outfileBase = outfileBase;
     this.logfileBase = logfileBase;
     this.waypoints = waypoints;
@@ -109,7 +116,7 @@ public class RoutingEngine extends Thread {
     this.routingContext = rc;
     this.engineMode = engineMode;
 
-    File baseFolder = new File(routingContext.localFunction).getParentFile();
+    File baseFolder = routingContext.profileProvider != null ? null : new File(routingContext.localFunction).getParentFile();
     baseFolder = baseFolder == null ? null : baseFolder.getParentFile();
     if (baseFolder != null) {
       try {
@@ -629,7 +636,8 @@ public class RoutingEngine extends Thread {
       int idx = name.lastIndexOf(File.separator);
       rc.localFunction = idx == -1 ? "dummy" : name.substring(0, idx + 1) + "dummy.brf";
 
-      re = new RoutingEngine(null, null, segmentDir, wpliststart, rc, BROUTER_ENGINEMODE_ROUNDTRIP);
+      rc.profileProvider = routingContext.profileProvider;
+      re = new RoutingEngine(null, null, segmentProvider, wpliststart, rc, BROUTER_ENGINEMODE_ROUNDTRIP);
       rc.useDynamicDistance = true;
       re.matchWaypointsToNodes(listStart);
       re.resetCache(true);
@@ -677,7 +685,7 @@ public class RoutingEngine extends Thread {
       int maxscale = Math.abs(searchRect.points.get(2).x - searchRect.points.get(0).x);
       maxscale = Math.max(1, Math.round(maxscale / 31250f / 2) + 1);
 
-      areareader.getDirectAllData(segmentDir, rc, wp, maxscale, rc.expctxWay, searchRect, ais);
+      areareader.getDirectAllData(segmentProvider, rc, wp, maxscale, rc.expctxWay, searchRect, ais);
 
       if (routingContext.rawAreaPath != null) {
         try {
@@ -1853,7 +1861,7 @@ public class RoutingEngine extends Thread {
     }
     long maxmem = routingContext.memoryclass * 1024L * 1024L; // in MB
 
-    nodesCache = new NodesCache(segmentDir, routingContext.expctxWay, routingContext.forceSecondaryData, maxmem, nodesCache, detailed);
+    nodesCache = new NodesCache(segmentProvider, routingContext.expctxWay, routingContext.forceSecondaryData, maxmem, nodesCache, detailed);
     islandNodePairs.clearTempPairs();
   }
 

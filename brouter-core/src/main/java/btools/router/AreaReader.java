@@ -25,14 +25,12 @@ import btools.mapaccess.OsmLink;
 import btools.mapaccess.OsmNode;
 import btools.mapaccess.OsmNodesMap;
 import btools.mapaccess.PhysicalFile;
+import btools.mapaccess.SegmentProvider;
+import btools.util.RandomAccessInput;
 
 public class AreaReader {
 
-  File segmentFolder;
-
-  public void getDirectAllData(File folder, RoutingContext rc, OsmNodeNamed wp, int maxscale, BExpressionContextWay expctxWay, OsmNogoPolygon searchRect, List<AreaInfo> ais) {
-    this.segmentFolder = folder;
-
+  public void getDirectAllData(SegmentProvider segmentProvider, RoutingContext rc, OsmNodeNamed wp, int maxscale, BExpressionContextWay expctxWay, OsmNogoPolygon searchRect, List<AreaInfo> ais) {
     int div = 32;
     int cellsize = 1000000 / div;
     int scale = maxscale;
@@ -114,7 +112,7 @@ public class AreaReader {
     });
 
     long maxmem = rc.memoryclass * 1024L * 1024L; // in MB
-    NodesCache nodesCache = new NodesCache(segmentFolder, expctxWay, rc.forceSecondaryData, maxmem, null, false);
+    NodesCache nodesCache = new NodesCache(segmentProvider, expctxWay, rc.forceSecondaryData, maxmem, null, false);
     PhysicalFile pf = null;
     String lastFilenameBase = "";
     DataBuffers dataBuffers = null;
@@ -125,10 +123,12 @@ public class AreaReader {
         if (!filenameBase.equals(lastFilenameBase)) {
           if (pf != null) pf.close();
           lastFilenameBase = filenameBase;
-          File file = new File(segmentFolder, filenameBase + ".rd5");
+          String fileName = filenameBase + ".rd5";
+          RandomAccessInput input = segmentProvider.openSegment(fileName, false);
+          if (input == null) throw new IllegalArgumentException("datafile " + fileName + " not found");
           dataBuffers = new DataBuffers();
 
-          pf = new PhysicalFile(file, dataBuffers, -1, -1);
+          pf = new PhysicalFile(fileName, input, dataBuffers, -1, -1);
         }
         if (getDirectData(pf, dataBuffers, n.getILon(), n.getILat(), rc, expctxWay, ais))
           used++;

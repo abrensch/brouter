@@ -13,6 +13,7 @@ import java.util.Map;
 import btools.expressions.BExpressionContext;
 import btools.expressions.BExpressionContextNode;
 import btools.expressions.BExpressionContextWay;
+import btools.expressions.ProfileProvider;
 import btools.mapaccess.GeometryDecoder;
 import btools.mapaccess.MatchedWaypoint;
 import btools.mapaccess.OsmLink;
@@ -31,6 +32,8 @@ public final class RoutingContext {
 
   public int alternativeIdx = 0;
   public String localFunction;
+  /** optional: source for profile and lookup table. If set, localFunction is just the name of the profile */
+  public ProfileProvider profileProvider;
   public long profileTimestamp;
 
   public Map<String, String> keyValues;

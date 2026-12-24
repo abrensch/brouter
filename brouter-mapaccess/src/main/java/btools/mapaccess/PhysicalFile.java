@@ -13,9 +13,11 @@ import btools.codec.DataBuffers;
 import btools.codec.MicroCache;
 import btools.util.ByteDataReader;
 import btools.util.Crc32;
+import btools.util.FileRandomAccessInput;
+import btools.util.RandomAccessInput;
 
 final public class PhysicalFile {
-  RandomAccessFile ra = null;
+  RandomAccessInput ra = null;
   long[] fileIndex = new long[25];
   int[] fileHeaderCrcs;
 
@@ -65,10 +67,15 @@ final public class PhysicalFile {
    * @return the error message if file corrupt, else null
    */
   public static String checkFileIntegrity(File f) throws IOException {
+    return checkFileIntegrity(f.getName(), new FileRandomAccessInput(f));
+  }
+
+  /** Same as above for any input. The input will be closed. */
+  public static String checkFileIntegrity(String name, RandomAccessInput input) throws IOException {
     PhysicalFile pf = null;
     try {
       DataBuffers dataBuffers = new DataBuffers();
-      pf = new PhysicalFile(f, dataBuffers, -1, -1);
+      pf = new PhysicalFile(name, input, dataBuffers, -1, -1);
       int div = pf.divisor;
       for (int lonDegree = 0; lonDegree < 5; lonDegree++) { // doesn't really matter..
         for (int latDegree = 0; latDegree < 5; latDegree++) { // ..where on earth we are
@@ -80,20 +87,23 @@ final public class PhysicalFile {
         }
       }
     } finally {
-      if (pf != null)
-        try {
-          pf.ra.close();
-        } catch (Exception ee) {
-        }
+      try {
+        input.close();
+      } catch (Exception ee) {
+      }
     }
     return null;
   }
 
   public PhysicalFile(File f, DataBuffers dataBuffers, int lookupVersion, int lookupMinorVersion) throws IOException {
-    fileName = f.getName();
+    this(f.getName(), new FileRandomAccessInput(f), dataBuffers, lookupVersion, lookupMinorVersion);
+  }
+
+  public PhysicalFile(String name, RandomAccessInput input, DataBuffers dataBuffers, int lookupVersion, int lookupMinorVersion) throws IOException {
+    fileName = name;
     byte[] iobuffer = dataBuffers.iobuffer;
-    ra = new RandomAccessFile(f, "r");
-    ra.readFully(iobuffer, 0, 200);
+    ra = input;
+    ra.readFully(0, iobuffer, 0, 200);
     int fileIndexCrc = Crc32.crc(iobuffer, 0, 200);
     ByteDataReader dis = new ByteDataReader(iobuffer);
     for (int i = 0; i < 25; i++) {
@@ -101,7 +111,7 @@ final public class PhysicalFile {
       short readVersion = (short) (lv >> 48);
       if (i == 0 && lookupVersion != -1 && readVersion != lookupVersion) {
         throw new IOException("lookup version mismatch (old rd5?) lookups.dat="
-          + lookupVersion + " " + f.getName() + "=" + readVersion);
+          + lookupVersion + " " + name + "=" + readVersion);
       }
       fileIndex[i] = lv & 0xffffffffffffL;
     }
@@ -122,8 +132,7 @@ final public class PhysicalFile {
       throw new IOException("file of size " + len + " too short, should be " + (pos + extraLen));
     }
 
-    ra.seek(pos);
-    ra.readFully(iobuffer, 0, extraLen);
+    ra.readFully(pos, iobuffer, 0, extraLen);
     dis = new ByteDataReader(iobuffer);
     creationTime = dis.readLong();
 
