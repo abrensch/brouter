@@ -6,7 +6,6 @@
 package btools.mapaccess;
 
 import java.io.IOException;
-import java.io.RandomAccessFile;
 
 import btools.codec.DataBuffers;
 import btools.codec.MicroCache;
@@ -16,9 +15,10 @@ import btools.codec.TagValueValidator;
 import btools.codec.WaypointMatcher;
 import btools.util.ByteDataReader;
 import btools.util.Crc32;
+import btools.util.RandomAccessInput;
 
 final public class OsmFile {
-  private RandomAccessFile is = null;
+  private RandomAccessInput is = null;
   private long fileOffset;
 
   private int[] posIdx;
@@ -60,8 +60,7 @@ final public class OsmFile {
       is = rafile.ra;
       posIdx = new int[ncaches];
       microCaches = new MicroCache[ncaches];
-      is.seek(fileOffset);
-      is.readFully(iobuffer, 0, indexsize);
+      is.readFully(fileOffset, iobuffer, 0, indexsize);
 
       if (rafile.fileHeaderCrcs != null) {
         int headerCrc = Crc32.crc(iobuffer, 0, indexsize);
@@ -107,9 +106,8 @@ final public class OsmFile {
     int endPos = getPosIdx(subIdx);
     int size = endPos - startPos;
     if (size > 0) {
-      is.seek(fileOffset + startPos);
       if (size <= iobuffer.length) {
-        is.readFully(iobuffer, 0, size);
+        is.readFully(fileOffset + startPos, iobuffer, 0, size);
       }
     }
     return size;

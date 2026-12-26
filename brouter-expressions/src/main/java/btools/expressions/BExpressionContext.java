@@ -8,7 +8,9 @@ package btools.expressions;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -807,22 +809,23 @@ public abstract class BExpressionContext implements IByteArrayUnifier {
   }
 
   public void parseFile(File file, String readOnlyContext, Map<String, String> keyValues) {
-    if (!file.exists()) {
-      throw new IllegalArgumentException("profile " + file.getName() + " does not exist");
-    }
+    parseFile(new DirectoryProfileProvider(file.getAbsoluteFile().getParentFile()), file.getName(), readOnlyContext, keyValues);
+  }
+
+  public void parseFile(ProfileProvider provider, String name, String readOnlyContext, Map<String, String> keyValues) {
     try {
       if (readOnlyContext != null) {
         linenr = 1;
         String realContext = context;
         context = readOnlyContext;
-        expressionList = _parseFile(file, keyValues);
+        expressionList = _parseFile(provider, name, keyValues);
         variableData = new float[variableNumbers.size()];
         evaluate(lookupData); // lookupData is dummy here - evaluate just to create the variables
         context = realContext;
       }
       linenr = 1;
       minWriteIdx = variableData == null ? 0 : variableData.length;
-      expressionList = _parseFile(file, null);
+      expressionList = _parseFile(provider, name, null);
       lastAssignedExpression = null;
 
       // determine the build-in variable indices
@@ -839,18 +842,22 @@ public abstract class BExpressionContext implements IByteArrayUnifier {
         variableData[i] = readOnlyData[i];
       }
     } catch (IllegalArgumentException e) {
-      throw new IllegalArgumentException("ParseException " + file.getName() + " at line " + linenr + ": " + e.getMessage());
+      throw new IllegalArgumentException("ParseException " + name + " at line " + linenr + ": " + e.getMessage());
     } catch (Exception e) {
       throw new RuntimeException(e);
     }
     if (expressionList.size() == 0) {
-      throw new IllegalArgumentException(file.getName()
+      throw new IllegalArgumentException(name
         + " does not contain expressions for context " + context + " (old version?)");
     }
   }
 
-  private List<BExpression> _parseFile(File file, Map<String, String> keyValues) throws Exception {
-    _br = new BufferedReader(new FileReader(file));
+  private List<BExpression> _parseFile(ProfileProvider provider, String name, Map<String, String> keyValues) throws Exception {
+    InputStream is = provider.open(name);
+    if (is == null) {
+      throw new IllegalArgumentException("profile " + name + " does not exist");
+    }
+    _br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
     _readerDone = false;
     List<BExpression> result = new ArrayList<>();
 
