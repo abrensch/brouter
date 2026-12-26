@@ -6,8 +6,12 @@ import java.io.EOFException;
 import java.io.File;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import btools.expressions.BExpressionContextWay;
 import btools.expressions.BExpressionMetaData;
@@ -73,15 +77,16 @@ public class RelationMerger extends MapCreatorBase {
 
         int value = "proposed".equals(state) ? 3 : 2; // 2=yes, 3=proposed
 
-        String tagname = "route_" + route + "_" + network;
-
-        CompactLongSet routeset = null;
-        if (expctxCheck.getLookupNameIdx(tagname) >= 0) {
-          String key = tagname + "_" + value;
-          routeset = routesets.get(key);
-          if (routeset == null) {
-            routeset = new CompactLongSet();
-            routesets.put(key, routeset);
+        List<CompactLongSet> tmpRoutesets = new ArrayList<>();
+        for (String tagname : getRouteTagnames(route, network)) {
+          if (expctxCheck.getLookupNameIdx(tagname) >= 0) {
+            String key = tagname + "_" + value;
+            CompactLongSet routeset = routesets.get(key);
+            if (routeset == null) {
+              routeset = new CompactLongSet();
+              routesets.put(key, routeset);
+            }
+            tmpRoutesets.add(routeset);
           }
         }
 
@@ -110,9 +115,11 @@ public class RelationMerger extends MapCreatorBase {
           long wid = readId(dis);
           if (wid == -1) break;
           // expctxStat.addLookupValue( tagname, "yes", null );
-          if (routeset != null && !routeset.contains(wid)) {
-            routeset.add(wid);
-            routesetall.add(wid);
+          for (CompactLongSet routeset : tmpRoutesets) {
+            if (!routeset.contains(wid)) {
+              routeset.add(wid);
+              routesetall.add(wid);
+            }
           }
           if (tmpRouteTagList != null) {
             for (String newTag: tmpRouteTagList) {
@@ -137,6 +144,68 @@ public class RelationMerger extends MapCreatorBase {
         System.out.println("extra key " + routeset.size() + " routes for key: " + key);
       }
     }
+  }
+
+  /**
+   * Get the lookup names for the route and network tags of a relation.
+   * If one of them is a semicolon list (e.g. bicycle;foot + rcn;rwn), the result
+   * is the same as for separate relations (bicycle + rcn and foot + rwn).
+   */
+  private static Collection<String> getRouteTagnames(String route, String network) {
+    if (route.indexOf(';') < 0 && network.indexOf(';') < 0) {
+      return Collections.singletonList("route_" + route + "_" + network);
+    }
+
+    Set<String> tagnames = new HashSet<>();
+    Set<String> routes = splitList(route);
+    for (String r : routes) {
+      Set<String> networks = splitList(network);
+      // leave out the networks that belong to other routes in the list
+      for (String other : routes) {
+        if (!getNetworkPattern(other).equals(getNetworkPattern(r))) {
+          networks.removeIf(n -> n.matches(getNetworkPattern(other)));
+        }
+      }
+      if (networks.isEmpty()) {
+        networks.add("");
+      }
+      for (String n : networks) {
+        tagnames.add("route_" + r + "_" + n);
+      }
+    }
+    return tagnames;
+  }
+
+  /**
+   * Get the pattern of the networks that belong to a route, e.g. lcn for bicycle
+   */
+  private static String getNetworkPattern(String route) {
+    switch (route) {
+      case "bicycle":
+      case "mtb":
+        return "[inrl]cn|mtb|radweit";
+      case "foot":
+      case "hiking":
+      case "walking":
+      case "running":
+      case "nordic_walking":
+        return "[inrl]wn";
+      case "horse":
+        return "[inrl]hn";
+      case "canoe":
+        return "[inrl]pn";
+      default:
+        return "";
+    }
+  }
+
+  private static Set<String> splitList(String list) {
+    Set<String> values = new HashSet<>();
+    for (String value : list.split(";")) {
+      values.add(value.trim());
+    }
+    values.remove("");
+    return values;
   }
 
   public void process(File wayFileIn, File wayFileOut, File relationFileIn, File lookupFile, File reportProfile, File checkProfile) throws Exception {
